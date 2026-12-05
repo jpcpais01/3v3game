@@ -142,6 +142,217 @@
           "stretch": 0.95
         }
       ]
+    },
+    "islets": {
+      "files": [
+        "blossom/islet_blossom.glb",
+        "blossom/islet_ruins.glb"
+      ],
+      "count": 9,
+      "spots": [
+        [
+          -30,
+          -6,
+          -34,
+          5.2
+        ],
+        [
+          36,
+          -3,
+          -28,
+          6.4
+        ],
+        [
+          -40,
+          -10,
+          4,
+          4.0
+        ],
+        [
+          42,
+          -8,
+          14,
+          4.8
+        ],
+        [
+          -20,
+          -1,
+          -58,
+          9.2
+        ],
+        [
+          24,
+          2,
+          -64,
+          7.6
+        ],
+        [
+          -12,
+          -9,
+          -44,
+          3.2
+        ],
+        [
+          -34,
+          -14,
+          30,
+          4.4
+        ],
+        [
+          30,
+          -16,
+          36,
+          3.6
+        ]
+      ]
     }
-  }
+  },
+  "maps": {
+    "skyforge": {
+      "file": "skyforge/skyforge.glb",
+      "fileHD": "skyforge/skyforge_hd.glb",
+      "scale": 12,
+      "position": [
+        0,
+        -2.68,
+        0.24
+      ],
+      "rotationY": 0,
+      "shading": "lit",
+      "board": "tiles",
+      "sky": "floating",
+      "theme": "skyforge",
+      "groundY": 0,
+      "props": [
+        {
+          "file": "skyforge/sf_gate_red.glb",
+          "kind": "gate",
+          "pos": [
+            0,
+            0.239,
+            -0.808
+          ],
+          "height": 0.57,
+          "rotY": 0,
+          "team": 1
+        },
+        {
+          "file": "skyforge/sf_gate_blue.glb",
+          "kind": "gate",
+          "pos": [
+            0,
+            0.24,
+            0.85
+          ],
+          "height": 0.42,
+          "rotY": 0,
+          "team": 0
+        },
+        {
+          "file": "skyforge/sf_tree.glb",
+          "kind": "tree",
+          "pos": [
+            -0.772,
+            0.242,
+            -0.02
+          ],
+          "height": 0.34,
+          "rotY": 30
+        },
+        {
+          "file": "skyforge/sf_tree.glb",
+          "kind": "tree",
+          "pos": [
+            0.772,
+            0.242,
+            -0.023
+          ],
+          "height": 0.32,
+          "rotY": 200
+        },
+        {
+          "file": "skyforge/sf_crucible.glb",
+          "kind": "crucible",
+          "pos": [
+            -0.601,
+            0.241,
+            0.103
+          ],
+          "height": 0.125,
+          "rotY": 70
+        },
+        {
+          "file": "skyforge/sf_crucible.glb",
+          "kind": "crucible",
+          "pos": [
+            0.617,
+            0.241,
+            -0.178
+          ],
+          "height": 0.13,
+          "rotY": 250
+        },
+        {
+          "file": "skyforge/sf_anvil.glb",
+          "kind": "static",
+          "pos": [
+            -0.587,
+            0.241,
+            -0.206
+          ],
+          "height": 0.21,
+          "rotY": 60
+        },
+        {
+          "file": "skyforge/sf_statue.glb",
+          "kind": "statue",
+          "pos": [
+            0.69,
+            0.242,
+            -0.36
+          ],
+          "height": 0.5,
+          "rotY": -60
+        },
+        {
+          "file": "skyforge/sf_rack.glb",
+          "kind": "static",
+          "pos": [
+            -0.457,
+            0.241,
+            -0.663
+          ],
+          "height": 0.17,
+          "rotY": 35
+        },
+        {
+          "file": "skyforge/sf_rack.glb",
+          "kind": "static",
+          "pos": [
+            -0.394,
+            0.241,
+            0.723
+          ],
+          "height": 0.15,
+          "rotY": -10
+        }
+      ],
+      "islets": {
+        "file": "skyforge/sf_islet.glb",
+        "count": 8,
+        "riders": [
+          {
+            "file": "skyforge/sf_pillar.glb",
+            "height": 0.55
+          },
+          {
+            "file": "skyforge/sf_pillar.glb",
+            "height": 0.45
+          }
+        ],
+        "glow": true
+      }
+    }
+  },
+  "defaultMap": "skyforge"
 }
