@@ -237,7 +237,7 @@ function rotWorldAxis(b: THREE.Object3D, axis: THREE.Vector3, a: number) {
 }
 const _left = new THREE.Vector3();
 const _upA = new THREE.Vector3(0, 1, 0);
-const LIMITED = ['spine', 'chest', 'neck', 'head', 'clavicle.L', 'clavicle.R', 'upperArm.L', 'upperArm.R', 'foreArm.L', 'foreArm.R', 'hand.L', 'hand.R'];
+const LIMITED = ['spine', 'chest', 'neck', 'head', 'clavicle.L', 'clavicle.R', 'upperArm.L', 'upperArm.R', 'foreArm.L', 'foreArm.R', 'hand.L', 'hand.R', 'thigh.L', 'thigh.R', 'shin.L', 'shin.R'];
 const _fwdA = new THREE.Vector3();
 /** turn a bone about the world vertical axis */
 function rotWorldY(b: THREE.Object3D, a: number) {
