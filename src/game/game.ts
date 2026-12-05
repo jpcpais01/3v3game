@@ -962,7 +962,8 @@ export class Game {
     let spread = 0;
     for (const u of alive) spread = Math.max(spread, u.view.group.position.distanceTo(c));
     const base = new THREE.Vector3(0, 0, m.myTeam === 0 ? -0.5 : 0.5);
-    const goal = base.clone().lerp(c.setY(0), b.ended ? 0.75 : 0.58);
+    // follow the fight most of the way: at 0.58 a clash on the far side sat in the top third of a phone screen
+    const goal = base.clone().lerp(c.setY(0), b.ended ? 0.8 : 0.75);
     goal.y = 0.35;
     // special moves: a short push-in toward the caster
     const sp = this.specialCam;
@@ -973,7 +974,7 @@ export class Game {
       goal.lerp(sp.at, 0.45 * punch);
     }
     goal.x = THREE.MathUtils.clamp(goal.x, -2.2, 2.2);
-    goal.z = THREE.MathUtils.clamp(goal.z, -2.8, 2.8);
+    goal.z = THREE.MathUtils.clamp(goal.z, -3.1, 3.1);
     const k = 1 - Math.exp(-dt * (1.2 + punch * 3));
     if (this.camFocus.lengthSq() === 0) this.camFocus.copy(base);
     this.camFocus.lerp(goal, k);
