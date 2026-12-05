@@ -140,6 +140,11 @@ export async function devtest() {
         fn();
       }
     };
+    if ((window as any).__labMode === 'victory') {
+      v.playLoop(t > 0.3 ? 'Victory' : 'Idle');
+      v.update(dt);
+      return;
+    }
     if ((window as any).__labMode === 'flourish') {
       v.playLoop('Idle');
       once('f', 0.3, () => v.playOnce('Flourish'));

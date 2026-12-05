@@ -562,10 +562,28 @@ export function buildClipSpecs(style: AnimStyle): ClipSpec[] {
       const crouch = ph < 0.22 ? sm2(ph / 0.22) : ph > 0.7 ? 1 - sm2((ph - 0.7) / 0.3) : 0;
       const air = ph >= 0.22 && ph <= 0.7 ? sin(((ph - 0.22) / 0.48) * Math.PI) : 0;
       const pump = crouch * 0.7 - air * 0.25;
-      const offUp = style === 'knight' ? { down: 0.95, fwd: 0.75, elbow: 1.25 } : { down: 1.05 - air * 0.6, fwd: 0.55, elbow: 1.5 - air * 0.4, twist: 0.3 };
+      if (style === 'knight') {
+        // heavy knight: no hopping; blade thrust skyward, shield braced, chest heaving, knees pumping
+        const beat = sin((t / 1.6) * Math.PI * 4);
+        const pumpK = Math.max(0, beat);
+        return P({
+          armL: { down: 1.0, fwd: 0.85, elbow: 1.3, twist: -0.25 },
+          armR: { down: 1.5, fwd: 2.75 - pumpK * 0.25, elbow: 0.2 + pumpK * 0.35, twist: -0.2 },
+          legL: { lift: 0.3, knee: 0.4 + pumpK * 0.2, spread: 0.16 },
+          legR: { lift: -0.15, knee: 0.3 + pumpK * 0.15, spread: 0.15 },
+          spine: [-0.15 + pumpK * 0.08, 0.1, 0],
+          chest: [-0.12, 0, 0],
+          head: [-0.3 - pumpK * 0.1, 0, 0],
+          hip: [0, -0.05 - pumpK * 0.03, 0],
+        });
+      }
+      const offUp = { down: 1.05 - air * 0.6, fwd: 0.55, elbow: 1.5 - air * 0.4, twist: 0.3 };
+      // the weapon goes up: bow (left hand) for the archer, right hand for everyone else
+      const raised = { down: 1.5, fwd: 2.75 - pump * 0.5, elbow: 0.15 + crouch * 0.9, twist: -0.2 };
+      const fist = { down: 1.1 - air * 0.5, fwd: 0.7, elbow: 1.7 - air * 0.3, twist: 0.3, grip: 1.5 };
       return P({
-        armL: offUp,
-        armR: { down: -1.4 + pump, fwd: 0.3 + crouch * 0.3, elbow: 0.15 + crouch * 0.9, twist: -0.2 },
+        armL: style === 'archer' ? raised : offUp,
+        armR: style === 'archer' ? fist : raised,
         legL: { lift: 0.25 + crouch * 0.4 + air * 0.35, knee: 0.3 + crouch * 0.9 + air * 0.7, spread: 0.08, foot: -air * 0.3 },
         legR: { lift: 0.2 + crouch * 0.4 + air * 0.25, knee: 0.3 + crouch * 0.9 + air * 0.8, spread: 0.08, foot: -air * 0.3 },
         spine: [-0.1 + crouch * 0.25 - air * 0.12, 0.1, 0],
