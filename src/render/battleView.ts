@@ -420,6 +420,8 @@ export class BattleView {
         const srcVis = e.src >= 0 && e.src !== e.dst ? this.units[e.src] : undefined;
         const dot = e.amt < 40 && !e.crit;
         dst.view.hit(dot ? 0.15 : e.crit ? 0.95 : 0.6, col, srcVis?.view.group.position);
+        // heavy blows on an idle hero play the full stagger clip on top of the procedural flinch
+        if (!dot && (e.crit || e.amt > 180) && !dst.view.acting && dst.view.speed < 0.5 && u.alive) dst.view.playOnce('Hit');
         if (!dot) {
           // hit-stop: melee blows freeze both fighters for a few frames
           const melee = srcVis && !this.unit(e.src).def.ranged && srcVis.view.acting;
