@@ -48,6 +48,7 @@ interface UnitVis {
   tauntUntil: number;
   hiddenUntil: number;
   emitAcc: number;
+  stepAcc?: number;
 }
 
 export interface BattleHooks {
@@ -62,6 +63,7 @@ const CORE_GEO = new THREE.IcosahedronGeometry(1, 1);
 export class BattleView {
   battle: Battle;
   units: UnitVis[] = [];
+  private lookTmp = Array.from({ length: 12 }, () => new THREE.Vector3());
   speed = 1;
   playing = false;
   private acc = 0;
@@ -234,6 +236,19 @@ export class BattleView {
       v.fx.uDissolveColor.value.set('#b36bff');
     } else {
       vis.shield?.set(0);
+    }
+    // look at the current target (or the nearest enemy)
+    if (u.alive) {
+      const tv = u.target >= 0 && this.battle.units[u.target]?.alive ? this.units[u.target].view : null;
+      v.lookTarget = tv ? this.lookTmp[i].copy(tv.group.position).setY(tv.height * 0.85) : null;
+      // footfall dust while running
+      if (v.speed > 1.2) {
+        vis.stepAcc = (vis.stepAcc ?? 0) + dt * v.speed;
+        if (vis.stepAcc > 1.1) {
+          vis.stepAcc = 0;
+          this.vfx.emit({ pos: v.group.position.clone().setY(0.28), spread: 0.15, spreadY: 0.02, up: 0.35, life: [0.35, 0.6], size: [0.18, 0.45], color: '#e8dccb', alpha: [0.35, 0], frame: FRAME.smoke, additive: false, drag: 2 }, 2);
+        }
+      }
     }
     v.update(dt);
     // overhead bar

@@ -467,9 +467,9 @@ export function buildClipSpecs(style: AnimStyle): ClipSpec[] {
       const k = (t / 0.62) * TAU;
       const sL = sin(k);
       const sR = sin(k + Math.PI);
-      const thigh = (s: number) => s * 0.62;
+      const thigh = (s: number) => (s > 0 ? s * 0.82 : s * 0.5); // hip flexes forward more than it extends
       const knee = (k2: number) => 0.25 + Math.max(0, sin(k2 + 0.9)) * 1.25;
-      const bounce = Math.abs(cos(k)) * 0.035;
+      const bounce = (1 - Math.abs(cos(k))) * 0.04; // airborne at toe-off, lowest at mid-stance
       const armSwing = style === 'knight' ? 0.35 : style === 'mage' || style === 'druid' ? 0.45 : 0.85;
       const pose = P({
         legL: { lift: thigh(sL), spread: 0.06, knee: knee(k), foot: -0.2 * cos(k) },
@@ -488,7 +488,7 @@ export function buildClipSpecs(style: AnimStyle): ClipSpec[] {
         chest: [0.05, sin(k) * 0.1, 0],
         head: [-runLean * 0.8, -sin(k) * 0.15, 0],
         hips: [0, -sin(k) * 0.18, 0],
-        hip: [0, -0.03 + bounce, 0],
+        hip: [0, -0.035 + bounce, 0],
       });
       return pose;
     },

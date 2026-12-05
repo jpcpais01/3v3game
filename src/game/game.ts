@@ -148,7 +148,10 @@ export class Game {
     this.planner?.update(dt);
     this.battle?.update(dt);
     if (this.battle && this.phase === 'battle') this.followAction(dt);
-    for (const v of this.showcase) v.update(dt);
+    for (const v of this.showcase) {
+      v.lookTarget = this.engine.camera.position;
+      v.update(dt);
+    }
     // the line-up shows off now and then
     if (this.showcase.length) {
       this.flourishT -= dt;
@@ -883,7 +886,7 @@ export class Game {
       },
     });
     this.battle.reveal(m.myTeam === 0 ? 1 : 0);
-    this.arena.setSeamIntensity(0.75);
+    this.arena.setSeamIntensity(0.45);
     this.renderBattleHud(mine, opp);
     this.engine.setShot(47, new THREE.Vector3(0, 0, m.myTeam === 0 ? -0.5 : 0.5));
     this.camFocus.set(0, 0, 0);
