@@ -199,21 +199,22 @@ class Sfx {
     this.startAmbient();
     this.music = new Music(this.ctx, comp);
     this.music.setOn(!this.musicOff && !this.muted);
-    this.music.setMood(this.mood);
+    this.music.play(this.track);
+    this.music.prime();
   }
 
   private music: Music | null = null;
   musicOff = localStorage.getItem('3v3.music') === '0';
-  private mood: Mood = 'calm';
+  private track: Track = 'menu';
   setMusic(on: boolean) {
     this.musicOff = !on;
     localStorage.setItem('3v3.music', on ? '1' : '0');
     this.music?.setOn(on && !this.muted);
   }
-  /** calm = menus and planning, battle = adds a drum pulse */
-  setMood(m: Mood) {
-    this.mood = m;
-    this.music?.setMood(m);
+  /** Switch the music track (crossfades; a no-op if it is already playing). */
+  setMusicTrack(t: Track) {
+    this.track = t;
+    this.music?.play(t);
   }
 
   setMuted(m: boolean) {
@@ -258,29 +259,33 @@ class Sfx {
   }
 }
 
-type Mood = 'calm' | 'battle';
+export type Track = 'menu' | 'plan' | 'battle' | 'victory' | 'defeat';
+
+const TRACK_URL: Record<Track, string> = {
+  menu: '/audio/music/menu.mp3',
+  plan: '/audio/music/plan.mp3',
+  battle: '/audio/music/battle.mp3',
+  victory: '/audio/music/victory.mp3',
+  defeat: '/audio/music/defeat.mp3',
+};
+/** Per-track level trims on top of the -16 LUFS normalization. */
+const TRACK_GAIN: Record<Track, number> = { menu: 1, plan: 0.9, battle: 0.85, victory: 1, defeat: 1 };
+const XFADE = 1.6; // seconds, between tracks
+const LOOP_XFADE = 3.5; // seconds, when a track loops back onto itself
 
 /**
- * Generative score: warm pad chords and a harp-like arpeggio in D major
- * through a synthetic hall reverb; battle mood adds low war drums.
+ * Streaming music player for the Suno score. Two <audio> "decks" are routed
+ * through WebAudio gains and crossfaded, so tracks stream (no 60 MB decoded
+ * buffers on phones) and loop seamlessly by fading into a fresh copy of the
+ * same track. Both decks are primed inside the unlock gesture so iOS lets us
+ * start them later from non-gesture code (battle start, results).
  */
 export class Music {
   private out: GainNode;
-  private rev: ConvolverNode;
-  private wet: GainNode;
-  private drums: GainNode;
-  private timer = 0;
-  private next = 0;
-  private step = 0;
+  private decks: { el: HTMLAudioElement; gain: GainNode; track: Track | null }[] = [];
+  private cur = 0;
+  private want: Track | null = null;
   private on = false;
-  private readonly bpm = 84;
-  // I – vi – IV – V  (D, Bm, G, A) voiced low-mid
-  private readonly chords = [
-    [50, 57, 62, 66],
-    [47, 54, 59, 62],
-    [43, 50, 55, 59],
-    [45, 52, 57, 61],
-  ];
 
   constructor(
     private ctx: AudioContext,
@@ -288,25 +293,29 @@ export class Music {
   ) {
     this.out = ctx.createGain();
     this.out.gain.value = 0;
-    this.rev = ctx.createConvolver();
-    this.rev.buffer = this.impulse(3.2);
-    this.wet = ctx.createGain();
-    this.wet.gain.value = 0.55;
-    this.drums = ctx.createGain();
-    this.drums.gain.value = 0;
-    this.drums.connect(this.out);
-    this.rev.connect(this.wet).connect(this.out);
     this.out.connect(dest);
+    for (let i = 0; i < 2; i++) {
+      const el = new Audio();
+      el.preload = 'auto';
+      el.crossOrigin = 'anonymous';
+      (el as HTMLAudioElement & { playsInline?: boolean }).playsInline = true;
+      const gain = ctx.createGain();
+      gain.gain.value = 0;
+      ctx.createMediaElementSource(el).connect(gain).connect(this.out);
+      this.decks.push({ el, gain, track: null });
+    }
+    window.setInterval(() => this.tick(), 250);
   }
 
-  private impulse(sec: number) {
-    const len = Math.floor(this.ctx.sampleRate * sec);
-    const b = this.ctx.createBuffer(2, len, this.ctx.sampleRate);
-    for (let c = 0; c < 2; c++) {
-      const d = b.getChannelData(c);
-      for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 2.6);
+  /** Call inside a user gesture: lets iOS play both decks later. */
+  prime() {
+    for (const d of this.decks) {
+      if (d.track) continue;
+      d.el.src = TRACK_URL.menu;
+      d.el.play().then(() => {
+        if (!d.track) d.el.pause();
+      }, () => {});
     }
-    return b;
   }
 
   setOn(on: boolean) {
@@ -314,110 +323,51 @@ export class Music {
     this.on = on;
     const t = this.ctx.currentTime;
     this.out.gain.cancelScheduledValues(t);
-    this.out.gain.setTargetAtTime(on ? 0.6 : 0, t, 0.8);
-    if (on && !this.timer) {
-      this.next = t + 0.1;
-      this.timer = window.setInterval(() => this.schedule(), 120);
-    } else if (!on && this.timer) {
-      window.setTimeout(() => {
-        if (!this.on) {
-          clearInterval(this.timer);
-          this.timer = 0;
-        }
-      }, 3000);
-    }
+    this.out.gain.setTargetAtTime(on ? 0.42 : 0, t, on ? 0.6 : 0.3);
+    if (on && this.want) this.start(this.want, false);
+    if (!on) window.setTimeout(() => !this.on && this.decks.forEach((d) => d.el.pause()), 1500);
   }
 
-  setMood(m: Mood) {
-    this.drums.gain.setTargetAtTime(m === 'battle' ? 0.9 : 0, this.ctx.currentTime, 1.2);
+  play(track: Track) {
+    if (this.want === track) return;
+    this.want = track;
+    if (this.on) this.start(track, false);
   }
 
-  private hz(n: number) {
-    return 440 * Math.pow(2, (n - 69) / 12);
+  private start(track: Track, loop: boolean) {
+    const from = this.decks[this.cur];
+    if (!loop && from.track === track && !from.el.paused) return;
+    const nextIdx = 1 - this.cur;
+    const to = this.decks[nextIdx];
+    const fade = loop ? LOOP_XFADE : XFADE;
+    const t = this.ctx.currentTime;
+    // fade out the outgoing deck
+    from.gain.gain.cancelScheduledValues(t);
+    from.gain.gain.setValueAtTime(from.gain.gain.value, t);
+    from.gain.gain.linearRampToValueAtTime(0, t + fade);
+    const fromEl = from.el;
+    window.setTimeout(() => {
+      if (this.decks[this.cur] !== from) fromEl.pause();
+    }, fade * 1000 + 100);
+    // fade in the new one
+    to.track = track;
+    if (!to.el.src.endsWith(TRACK_URL[track])) to.el.src = TRACK_URL[track];
+    to.el.currentTime = 0;
+    to.gain.gain.cancelScheduledValues(t);
+    to.gain.gain.setValueAtTime(0, t);
+    to.gain.gain.linearRampToValueAtTime(TRACK_GAIN[track], t + fade);
+    void to.el.play().catch(() => {});
+    this.cur = nextIdx;
   }
 
-  private schedule() {
-    const beat = 60 / this.bpm / 2; // eighth notes
-    while (this.next < this.ctx.currentTime + 0.4) {
-      const t = this.next;
-      const bar = Math.floor(this.step / 8);
-      const ch = this.chords[bar % 4];
-      const e = this.step % 8;
-      if (e === 0) for (const n of ch) this.pad(t, this.hz(n), beat * 8);
-      // harp arpeggio, sparse and slightly random
-      if (Math.random() < (e % 2 === 0 ? 0.8 : 0.35)) {
-        const pattern = [0, 1, 2, 3, 2, 3, 1, 2];
-        const n = ch[pattern[e]] + 12 + (Math.random() < 0.15 ? 12 : 0);
-        this.pluck(t, this.hz(n));
-      }
-      if (e === 0 || e === 3 || e === 4 || (e === 7 && bar % 2 === 1)) this.drum(t, e === 0 ? 1 : 0.6);
-      if (e === 4) this.drum(t, 0.35, true);
-      this.next += beat;
-      this.step++;
-    }
-  }
-
-  private pad(t: number, f: number, dur: number) {
-    const c = this.ctx;
-    const g = c.createGain();
-    g.gain.setValueAtTime(0.0001, t);
-    g.gain.exponentialRampToValueAtTime(0.05, t + 1.2);
-    g.gain.exponentialRampToValueAtTime(0.0001, t + dur + 1.5);
-    const lp = c.createBiquadFilter();
-    lp.type = 'lowpass';
-    lp.frequency.value = 900;
-    for (const det of [-7, 7]) {
-      const o = c.createOscillator();
-      o.type = 'sawtooth';
-      o.frequency.value = f;
-      o.detune.value = det;
-      o.connect(lp);
-      o.start(t);
-      o.stop(t + dur + 1.6);
-    }
-    lp.connect(g);
-    g.connect(this.rev);
-    g.connect(this.out);
-  }
-
-  private pluck(t: number, f: number) {
-    const c = this.ctx;
-    const o = c.createOscillator();
-    o.type = 'triangle';
-    o.frequency.value = f;
-    const o2 = c.createOscillator();
-    o2.type = 'sine';
-    o2.frequency.value = f * 2;
-    const g = c.createGain();
-    g.gain.setValueAtTime(0.0001, t);
-    g.gain.exponentialRampToValueAtTime(0.06, t + 0.008);
-    g.gain.exponentialRampToValueAtTime(0.0001, t + 1.4);
-    const g2 = c.createGain();
-    g2.gain.value = 0.3;
-    o.connect(g);
-    o2.connect(g2).connect(g);
-    g.connect(this.rev);
-    g.connect(this.out);
-    o.start(t);
-    o2.start(t);
-    o.stop(t + 1.5);
-    o2.stop(t + 1.5);
-  }
-
-  private drum(t: number, v: number, high = false) {
-    const c = this.ctx;
-    const o = c.createOscillator();
-    o.type = 'sine';
-    o.frequency.setValueAtTime(high ? 180 : 95, t);
-    o.frequency.exponentialRampToValueAtTime(high ? 90 : 42, t + 0.25);
-    const g = c.createGain();
-    g.gain.setValueAtTime(0.0001, t);
-    g.gain.exponentialRampToValueAtTime(0.35 * v, t + 0.006);
-    g.gain.exponentialRampToValueAtTime(0.0001, t + (high ? 0.18 : 0.45));
-    o.connect(g).connect(this.drums);
-    g.connect(this.rev);
-    o.start(t);
-    o.stop(t + 0.5);
+  /** Loop the current track by crossfading into a fresh copy near its end. */
+  private tick() {
+    if (!this.on || !this.want) return;
+    const d = this.decks[this.cur];
+    if (d.track !== this.want) return;
+    const dur = d.el.duration;
+    if (!isFinite(dur) || dur < LOOP_XFADE * 3) return;
+    if (d.el.ended || d.el.currentTime > dur - LOOP_XFADE - 0.3) this.start(this.want, true);
   }
 }
 

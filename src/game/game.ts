@@ -213,7 +213,7 @@ export class Game {
   showMenu() {
     this.cleanupMatch();
     this.phase = 'menu';
-    sfx.setMood('calm');
+    sfx.setMusicTrack('menu');
     this.setShowcase(true);
     this.engine.setYaw(0);
     this.arena.setPerspective(0);
@@ -655,7 +655,7 @@ export class Game {
   private enterPlan() {
     const m = this.match!;
     this.phase = 'plan';
-    sfx.setMood('calm');
+    sfx.setMusicTrack('plan');
     this.setShowcase(false);
     this.battle?.dispose();
     this.battle = null;
@@ -874,7 +874,7 @@ export class Game {
     m.lastOpp = opp;
     this.waitingForOpp = false;
     this.phase = 'battle';
-    sfx.setMood('battle');
+    sfx.setMusicTrack('battle');
     this.planner?.dispose();
     this.planner = null;
     const teams: [Placement[], Placement[]] = m.myTeam === 0 ? [mine, opp] : [opp, mine];
@@ -1085,11 +1085,12 @@ export class Game {
     const m = this.match!;
     const b = this.battle!;
     this.phase = 'result';
-    sfx.setMood('calm');
     this.overhead.root.style.opacity = '0';
     const iWon = winner === m.myTeam;
     const draw = winner === -1;
     const over = m.score[0] >= WIN_ROUNDS || m.score[1] >= WIN_ROUNDS;
+    const won = over ? m.score[0] > m.score[1] : iWon;
+    sfx.setMusicTrack(draw && !over ? 'plan' : won ? 'victory' : 'defeat');
     const units = [...b.battle.units].sort((x, y) => y.damageDealt - x.damageDealt);
     const maxD = Math.max(1, ...units.map((u) => u.damageDealt));
     const mvp = units[0];
