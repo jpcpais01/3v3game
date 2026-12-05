@@ -785,9 +785,10 @@ function altAttack(style: AnimStyle, st: (o?: PoseSpec) => Pose): ClipSpec | nul
         pose: keys([
           [0, st()],
           [0.2, st({ armR: { down: 1.15, fwd: 1.1, elbow: 1.35, twist: -0.8 }, spine: [0.08, 0.36, 0], chest: [0, 0.2, 0], head: [0, -0.2, 0], hip: [0, -0.015, -0.02] }), easeOut],
-          [0.25, st({ armR: { down: 1.18, fwd: 1.15, elbow: 1.4, twist: -0.85 }, spine: [0.09, 0.4, 0], chest: [0, 0.22, 0], head: [0, -0.22, 0], hip: [0, -0.02, -0.025] })],
-          [0.3, st({ armR: { down: 0.55, fwd: 0.95, elbow: 0.1, twist: 0.55 }, spine: [0.12, -0.32, 0], chest: [0.04, -0.18, 0], head: [0, 0.2, 0], legL: { lift: 0.3, knee: 0.3 }, hip: [0, -0.03, 0.04] }), easeIn],
-          [0.4, st({ armR: { down: 0.4, fwd: 0.7, elbow: 0.2, twist: 0.7 }, spine: [0.08, -0.4, 0], chest: [0.02, -0.2, 0], head: [0, 0.24, 0], legL: { lift: 0.3, knee: 0.32 }, hip: [0, -0.025, 0.035] }), easeOut],
+          [0.23, st({ armR: { down: 1.18, fwd: 1.15, elbow: 1.4, twist: -0.7 }, spine: [0.09, 0.4, 0], chest: [0, 0.22, 0], head: [0, -0.22, 0], hip: [0, -0.02, -0.025] })],
+          // the flick spans ~0.08 s (it used to whip the forearm 2.4 rad in a single frame)
+          [0.31, st({ armR: { down: 0.55, fwd: 0.95, elbow: 0.15, twist: 0.4 }, spine: [0.12, -0.32, 0], chest: [0.04, -0.18, 0], head: [0, 0.2, 0], legL: { lift: 0.3, knee: 0.3 }, hip: [0, -0.03, 0.04] })],
+          [0.4, st({ armR: { down: 0.4, fwd: 0.7, elbow: 0.2, twist: 0.55 }, spine: [0.08, -0.4, 0], chest: [0.02, -0.2, 0], head: [0, 0.24, 0], legL: { lift: 0.3, knee: 0.32 }, hip: [0, -0.025, 0.035] }), easeOut],
           [0.66, st()],
         ]),
       };
@@ -953,12 +954,8 @@ function styleClips(style: AnimStyle, st: (o?: PoseSpec) => Pose): ClipSpec[] {
           loop: false,
           impact: 0.13,
           pose: (t) => {
-            if (t < 0.25)
-              return lerpPose(
-                st(),
-                st({ armL: { down: 1.3, fwd: -0.6, elbow: 0.2 }, armR: { down: 1.3, fwd: -0.6, elbow: 0.2 }, spine: [0.32, 0, 0], head: [-0.15, 0, 0], legL: { lift: 1.0, knee: 1.8 }, legR: { lift: 0.3, knee: 1.8 }, hip: [0, -0.2, 0] }),
-                smooth(t / 0.25),
-              );
+            const crouch = st({ armL: { down: 1.3, fwd: -0.6, elbow: 0.2 }, armR: { down: 1.3, fwd: -0.6, elbow: 0.2 }, spine: [0.32, 0, 0], head: [-0.15, 0, 0], legL: { lift: 1.0, knee: 1.8 }, legR: { lift: 0.3, knee: 1.8 }, hip: [0, -0.2, 0] });
+            if (t < 0.25) return lerpPose(st(), crouch, smooth(t / 0.25));
             // strikes: snap between lunges
             const k = ((t - 0.25) / 0.3) % 1;
             const lunge = st({
@@ -981,7 +978,10 @@ function styleClips(style: AnimStyle, st: (o?: PoseSpec) => Pose): ClipSpec[] {
               hip: [0, -0.15, 0.05],
             });
             const idx = Math.floor((t - 0.25) / 0.3);
-            const p = idx % 2 === 0 ? lerpPose(lunge2, lunge, easeOut(Math.min(1, k * 4))) : lerpPose(lunge, lunge2, easeOut(Math.min(1, k * 4)));
+            // each swap takes ~0.11 s (a 2-frame easeOut snapped her forearm 2 rad in one frame)
+            const sk = smooth(Math.min(1, k * 2.7));
+            // the first lunge springs out of the crouch (it used to jump from crouch to lunge2)
+            const p = idx === 0 ? lerpPose(crouch, lunge, sk) : idx % 2 === 0 ? lerpPose(lunge2, lunge, sk) : lerpPose(lunge, lunge2, sk);
             if (t > 1.7) return lerpPose(p, st(), smooth((t - 1.7) / 0.2));
             return p;
           },

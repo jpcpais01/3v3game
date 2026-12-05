@@ -227,6 +227,16 @@ function rotLocal(b: THREE.Object3D, x: number, y: number, z: number) {
   _e.set(x, y, z, 'XYZ');
   b.quaternion.multiply(_qd.setFromEuler(_e));
 }
+/** turn a bone about any world axis (unit vector) */
+const _ax = new THREE.Quaternion();
+function rotWorldAxis(b: THREE.Object3D, axis: THREE.Vector3, a: number) {
+  if (!a) return;
+  b.parent!.getWorldQuaternion(_pq2);
+  _qd.setFromAxisAngle(axis, a);
+  b.quaternion.premultiply(_ax.copy(_pq2).invert().multiply(_qd).multiply(_pq2));
+}
+const _left = new THREE.Vector3();
+const _fwdA = new THREE.Vector3();
 /** turn a bone about the world vertical axis */
 function rotWorldY(b: THREE.Object3D, a: number) {
   if (!a) return;
@@ -541,6 +551,14 @@ export class HeroView {
   private lastAttack = '';
   private glance = 0;
   private glanceT = Math.random() * 3;
+  // idle weight shift (contrapposto): which leg carries the body, sprung so it settles with a little sway
+  private shift = 0;
+  private shiftV = 0;
+  private shiftGoal = 0;
+  private shiftT = 1 + Math.random() * 3;
+  // arms trail the body's accelerations (pendulum overlap on starts, stops and lunges)
+  private swing = 0;
+  private swingV = 0;
   private boneList: THREE.Bone[] = [];
   private mixed: THREE.Quaternion[] = [];
   private archery: Archery | null = null;
@@ -743,6 +761,44 @@ export class HeroView {
       rotLocal(ch, fl.x * 0.45, n3 * 0.04, fl.y * 0.35);
       rotLocal(hd, fl.x * 0.4 - this.lean.x * 0.5 + n2 * 0.05, n1 * 0.12, fl.y * 0.3 - this.lean.y * 0.4);
       }
+      // secondary motion (the hand-keyed test's lesson: springs and overlap read as alive)
+      if (!DBG.skip.has('secondary')) {
+        const hh = Math.min(dt, 0.05);
+        _left.set(Math.cos(this.yaw), 0, -Math.sin(this.yaw));
+        _fwdA.set(Math.sin(this.yaw), 0, Math.cos(this.yaw));
+        // weight shift: every few seconds at rest the body settles onto one leg, hips up on that side,
+        // shoulders tilting against them; the planted feet (foot IK) make the other knee give
+        const rest = this.dead ? 0 : this.loopW.Idle * (this.one ? 0.25 : 1);
+        this.shiftT -= dt;
+        if (this.shiftT <= 0) {
+          this.shiftT = 2.5 + Math.random() * 4.5;
+          this.shiftGoal = Math.random() < 0.25 ? 0 : (Math.random() < 0.5 ? -1 : 1) * (0.6 + Math.random() * 0.4);
+        }
+        const ws = 3.2;
+        this.shiftV += (ws * ws * (this.shiftGoal * rest - this.shift) - 2 * 0.8 * ws * this.shiftV) * hh;
+        this.shift += this.shiftV * hh;
+        const hp = this.bones['hips'];
+        if (hp && Math.abs(this.shift) > 1e-4) {
+          rotWorldAxis(hp, _fwdA, this.shift * 0.07);
+          rotWorldAxis(sp, _fwdA, -this.shift * 0.05);
+          rotWorldAxis(ch, _fwdA, -this.shift * 0.06);
+          rotWorldAxis(hd, _fwdA, this.shift * 0.04);
+        }
+        // arm pendulum: accelerating forward leaves the arms behind, stopping throws them forward,
+        // and an underdamped spring lets them overshoot and settle
+        const drive = this.dead ? 0 : 1 - this.oneW * 0.75;
+        const goalSwing = THREE.MathUtils.clamp(accF * 0.03, -0.3, 0.3) * drive;
+        const wa = 8;
+        this.swingV += (wa * wa * (goalSwing - this.swing) - 2 * 0.35 * wa * this.swingV) * hh;
+        this.swing += this.swingV * hh;
+        const drag = THREE.MathUtils.clamp(this.swingV * 0.04, -0.2, 0.2);
+        for (const sd of ['L', 'R']) {
+          const ua = this.bones['upperArm.' + sd];
+          const fa = this.bones['foreArm.' + sd];
+          if (ua) rotWorldAxis(ua, _left, this.swing);
+          if (fa) rotWorldAxis(fa, _left, drag);
+        }
+      }
       // look: turn the head (and a little of the chest) toward the target, measured against where
       // the chest points NOW (so it works on top of any animation), eased and capped
       let ly = 0;
@@ -809,7 +865,8 @@ export class HeroView {
     this.squash += this.squashVel * Math.min(dt, 0.05);
     const sq = Math.max(-0.25, Math.min(0.25, this.squash * 0.035));
     this.model.scale.set(this.height * (1 + sq * 0.6), this.height * (1 - sq), this.height * (1 + sq * 0.6));
-    this.model.position.set(this.kb.x * 0.12 + jx, this.lift + this.hover * (0.25 + Math.sin(this.time * 6) * 0.05), this.kb.y * 0.12 + jz);
+    const so = dev ? 0 : this.shift * 0.028 * this.height; // weight shift carries the body over the standing leg
+    this.model.position.set(this.kb.x * 0.12 + jx + Math.cos(this.yaw) * so, this.lift + this.hover * (0.25 + Math.sin(this.time * 6) * 0.05), this.kb.y * 0.12 + jz - Math.sin(this.yaw) * so);
     // ── spell cast: torso wind-up, then the casting arm (needs the final body transform)
     if (this.cast && !dev) {
       this.cast.body(this.time, this.yaw);
