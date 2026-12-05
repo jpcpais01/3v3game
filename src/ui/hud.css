@@ -48,15 +48,6 @@
 .hp-stars:has(i:only-child) { display: none; }
 .hp-stars i { width: 7px; height: 7px; background: linear-gradient(180deg, #fff6cf, #f0b445); clip-path: polygon(50% 0, 63% 35%, 100% 38%, 72% 61%, 81% 100%, 50% 79%, 19% 100%, 28% 61%, 0 38%, 37% 35%); filter: drop-shadow(0 1px 0 #000); }
 
-/* skill chip above a plate */
-.hp-chip { position: absolute; left: 50%; bottom: 100%; margin-bottom: 4px; opacity: 0; white-space: nowrap; padding: 3px 9px 3px 8px; transform: translateX(-50%);
-  font: 700 10.5px/1 var(--cond); letter-spacing: 0.06em; text-transform: uppercase; color: #fff;
-  background: linear-gradient(180deg, rgba(20, 18, 50, 0.95), rgba(8, 7, 22, 0.95)); border-radius: 3px;
-  box-shadow: inset 2px 0 0 var(--tc), 0 0 0 1px rgba(255, 255, 255, 0.12), 0 3px 8px rgba(0, 0, 0, 0.5); }
-.hp-chip.ability { animation: chipIn 1.3s var(--ease-out) forwards; }
-.hp-chip.special { color: #3b1e04; background: linear-gradient(180deg, #fff2c0, #f0b445 60%, #c8841e); box-shadow: 0 0 0 1px #6a3f10, 0 0 12px rgba(255, 190, 70, 0.7); animation: chipIn 1.5s var(--ease-out) forwards; }
-@keyframes chipIn { 0% { opacity: 0; transform: translate(-50%, 6px) scale(0.6); } 12% { opacity: 1; transform: translate(-50%, 0) scale(1.08); } 22% { transform: translate(-50%, 0) scale(1); } 78% { opacity: 1; } 100% { opacity: 0; transform: translate(-50%, -8px); } }
-
 /* ───────── floating combat text ───────── */
 .ftext { position: absolute; transform: translate(-50%, -50%); font: italic 800 20px/1 var(--cond); letter-spacing: 0.01em; white-space: nowrap; color: #fff;
   -webkit-text-stroke: 4px rgba(14, 6, 0, 0.9); paint-order: stroke fill; animation: float 0.95s cubic-bezier(0.2, 0.8, 0.3, 1) forwards; will-change: transform, opacity; }

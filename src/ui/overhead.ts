@@ -1,5 +1,5 @@
 /**
- * DOM overlay for unit plates (health, shield, surge), skill chips and floating combat text.
+ * DOM overlay for unit plates (health, shield, surge) and floating combat text.
  * Everything is positioned with transforms and updated without layout reads, so 20+ plates
  * stay cheap on mid-range phones.
  */
@@ -30,7 +30,6 @@ interface Plate {
   su: HTMLDivElement;
   flash: HTMLDivElement;
   ticks: HTMLDivElement;
-  chip: HTMLDivElement;
   lagV: number;
   hpF: number;
   lagHold: number;
@@ -45,7 +44,6 @@ interface Plate {
   ly: number;
   off: number;
   vis: boolean;
-  chipT: number;
 }
 
 export class Overhead {
@@ -68,7 +66,6 @@ export class Overhead {
       const icon = s.role && s.role in ICON ? ICON[s.role as keyof typeof ICON] : '';
       const stars = (s.tier ?? 1) > 1 ? '<i></i>'.repeat(Math.min(3, s.tier!)) : '';
       el.innerHTML =
-        `<div class="hp-chip"></div>` +
         `<div class="hp-badge"><span>${icon}</span></div>` +
         `<div class="hp-body"><div class="hp-bg"><div class="hp-lag"></div><div class="hp-fill"></div><div class="hp-shield"></div><div class="hp-flash"></div><div class="hp-ticks"></div></div>` +
         `<div class="su-bg"><div class="su-fill"></div></div></div>` +
@@ -82,7 +79,6 @@ export class Overhead {
         su: el.querySelector('.su-fill') as HTMLDivElement,
         flash: el.querySelector('.hp-flash') as HTMLDivElement,
         ticks: el.querySelector('.hp-ticks') as HTMLDivElement,
-        chip: el.querySelector('.hp-chip') as HTMLDivElement,
         lagV: 1,
         hpF: 1,
         lagHold: 0,
@@ -97,7 +93,6 @@ export class Overhead {
         ly: s.y,
         off: 0,
         vis: false,
-        chipT: 0,
       };
       this.bars.set(uid, b);
     }
@@ -133,18 +128,6 @@ export class Overhead {
     b.x = s.x;
     b.y = s.y;
     b.vis = true;
-  }
-
-  /** A skill name that pops above a unit's plate. */
-  chip(uid: number, text: string, kind: 'ability' | 'special' = 'ability') {
-    const b = this.bars.get(uid);
-    if (!b) return;
-    b.chip.className = `hp-chip ${kind}`;
-    b.chip.textContent = text;
-    b.chip.style.animation = 'none';
-    void b.chip.offsetWidth;
-    b.chip.style.animation = '';
-    b.chipT = 1.4;
   }
 
   /** Places this frame's plates, nudging overlapping ones apart vertically. */
