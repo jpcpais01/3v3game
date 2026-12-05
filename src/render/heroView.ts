@@ -237,6 +237,7 @@ function rotWorldAxis(b: THREE.Object3D, axis: THREE.Vector3, a: number) {
 }
 const _left = new THREE.Vector3();
 const _upA = new THREE.Vector3(0, 1, 0);
+const LIMITED = ['spine', 'chest', 'neck', 'head', 'clavicle.L', 'clavicle.R', 'upperArm.L', 'upperArm.R', 'foreArm.L', 'foreArm.R', 'hand.L', 'hand.R'];
 const _fwdA = new THREE.Vector3();
 /** turn a bone about the world vertical axis */
 function rotWorldY(b: THREE.Object3D, a: number) {
@@ -573,6 +574,7 @@ export class HeroView {
   private swingV = 0;
   // turns: eyes and chest arrive first, the hips follow (the yaw still to go)
   private turnLeft = 0;
+  private limPrev = new Map<THREE.Bone, THREE.Quaternion>();
   private moving = false;
   private peak = 0;
   /** set while squared up to a foe: melee fighters stay light on their knees */
@@ -1030,6 +1032,24 @@ export class HeroView {
         // corrective steps; only real travel lets the feet follow the run cycle
         const free = this.loopW['Run'] > 0.3 || speed > 0.9;
         if (!DBG.skip.has('ik')) this.ik.update(dt, this.group.position.y, this.yaw, free, this.height);
+      }
+    }
+    // ── safety net: no upper-body bone turns faster than a real limb can (~30 rad/s; a hard sword slash
+    // stays under it). Blend flips that still slip through (a wrist half-turn as one clip hands over to
+    // another) sweep over a couple of frames instead of one. Legs are left to the foot IK.
+    if (!dev && dt > 0 && !DBG.skip.has('limit')) {
+      const max = 30 * Math.min(dt, 0.05);
+      for (const n of LIMITED) {
+        const b = this.bones[n];
+        if (!b) continue;
+        const prev = this.limPrev.get(b);
+        if (!prev) {
+          this.limPrev.set(b, b.quaternion.clone());
+          continue;
+        }
+        const a = prev.angleTo(b.quaternion);
+        if (a > max) b.quaternion.copy(prev.slerp(b.quaternion, max / a));
+        else prev.copy(b.quaternion);
       }
     }
     // flash decay
