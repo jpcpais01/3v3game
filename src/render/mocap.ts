@@ -117,7 +117,7 @@ const STYLE_MOCAP: Record<AnimStyle, Partial<Record<string, Use>>> = {
     // a tight dagger hook and a straight stab (the wide Sword_Attack wind-up read as a T-pose on her)
     Attack3: { src: 'Melee_Hook', mirror: true, impact: 0.4, stand: 0.6, torso: 0.6, yaw: 0.45, rate: 1.05 },
     Attack4: { src: 'Punch_Cross', impact: 0.38, stand: 0.6, torso: 0.6, yaw: 0.45 },
-    Cast: { src: 'Sword_Dash', impact: 0.3, stand: 0.5, torso: 0.7, yaw: 0.45 },
+    Cast: { src: 'Sword_Dash', impact: 0.3, stand: 0.68, torso: 0.7, bend: 0.32, yaw: 0.45 },
     Hit: { src: 'Hit_Chest', rate: 0.8, stand: 0.6 },
     Hit2: { src: 'Hit_Head', rate: 0.8, stand: 0.6, mirror: true },
     Death: { src: 'Death', stand: 0, bend: 1, drop: 1, head: 1 },
