@@ -91,6 +91,7 @@ const STYLE_MOCAP: Record<AnimStyle, Partial<Record<string, Use>>> = {
     Cast: { src: 'Shield_Dash', impact: 0.45, stand: 0.5, bend: 0.6, yaw: 0.4 },
     Hit: { src: 'Hit_Chest', rate: 0.8, stand: 0.6 },
     Death: { src: 'Death', stand: 0, bend: 1, drop: 1, head: 1 },
+    Death2: { src: 'Death', stand: 0, bend: 1, drop: 1, head: 1, mirror: true, rate: 0.9 },
   },
   mage: {
     // the staff hand stays steady (hand-authored); the free left hand throws the fire
@@ -101,6 +102,7 @@ const STYLE_MOCAP: Record<AnimStyle, Partial<Record<string, Use>>> = {
     Cast: { src: 'Spell_Shoot', impact: 0.3, rate: 0.7, mirror: true, keep: ARM_R, stand: 0.8 },
     Hit: { src: 'Hit_Head', rate: 0.8, stand: 0.6 },
     Death: { src: 'Death', stand: 0, bend: 1, drop: 1, head: 1 },
+    Death2: { src: 'Death', stand: 0, bend: 1, drop: 1, head: 1, mirror: true, rate: 0.9 },
   },
   assassin: {
     // light on her feet: a relaxed upright stance with the blades ready, quick alternating slashes
@@ -112,12 +114,14 @@ const STYLE_MOCAP: Record<AnimStyle, Partial<Record<string, Use>>> = {
     Cast: { src: 'Sword_Dash', impact: 0.3, stand: 0.5, torso: 0.7, yaw: 0.45 },
     Hit: { src: 'Hit_Chest', rate: 0.8, stand: 0.6 },
     Death: { src: 'Death', stand: 0, bend: 1, drop: 1, head: 1 },
+    Death2: { src: 'Death', stand: 0, bend: 1, drop: 1, head: 1, mirror: true, rate: 0.9 },
   },
   archer: {
     Idle: { src: 'Idle_Loop', keep: ARM_L, stand: 0.8 },
     Run: { src: 'Jog', keep: ARM_L, stand: 0.2, bend: 0.45 },
     Hit: { src: 'Hit_Head', rate: 0.8, keep: ARM_L, stand: 0.6 },
     Death: { src: 'Death', stand: 0, bend: 1, drop: 1, head: 1 },
+    Death2: { src: 'Death', stand: 0, bend: 1, drop: 1, head: 1, mirror: true, rate: 0.9 },
   },
   druid: {
     Idle: { src: 'Idle_Loop', stand: 0.8 },
@@ -126,11 +130,12 @@ const STYLE_MOCAP: Record<AnimStyle, Partial<Record<string, Use>>> = {
     Cast: { src: 'PlantSeed', from: 0.5, to: 2.2, impact: 0.45, stand: 0.3 },
     Hit: { src: 'Hit_Chest', rate: 0.8, stand: 0.6 },
     Death: { src: 'Death', stand: 0, bend: 1, drop: 1, head: 1 },
+    Death2: { src: 'Death', stand: 0, bend: 1, drop: 1, head: 1, mirror: true, rate: 0.9 },
   },
 };
 
 /** Extra clips some styles add on top of the hand-authored set (cloned from this base clip). */
-const EXTRA: Record<string, string> = { Attack3: 'Attack' };
+const EXTRA: Record<string, string> = { Attack3: 'Attack', Death2: 'Death' };
 
 const LOOPS = new Set(['Idle', 'Run', 'Victory']);
 const TORSO = new Set<BoneName>(['hips', 'spine', 'chest']);

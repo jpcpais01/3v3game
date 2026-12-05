@@ -429,6 +429,8 @@ export class HeroView {
       clipName = pool[Math.floor(Math.random() * pool.length)];
     }
     if (name === 'Attack' || name === 'Attack2') this.lastAttack = clipName;
+    // two ways to fall
+    if (name === 'Death' && this.actions.has('Death2') && Math.random() < 0.5) clipName = 'Death2';
     const a = this.actions.get(clipName);
     if (!a) return;
     const clip = a.getClip();
@@ -735,7 +737,9 @@ export class HeroView {
       this.ik.weight += (goal - this.ik.weight) * (1 - Math.exp(-dt * 10));
       if (this.ik.weight > 0.001) {
         this.group.updateMatrixWorld(true);
-        const free = this.loopW['Run'] > 0.3 || speed > 0.35;
+        // slow drifts (shoves, personal-space nudges) keep the feet planted and are walked off with
+        // corrective steps; only real travel lets the feet follow the run cycle
+        const free = this.loopW['Run'] > 0.3 || speed > 0.9;
         if (!DBG.skip.has('ik')) this.ik.update(dt, this.group.position.y, this.yaw, free, this.height);
       }
     }
