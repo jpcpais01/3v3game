@@ -236,6 +236,7 @@ function rotWorldAxis(b: THREE.Object3D, axis: THREE.Vector3, a: number) {
   b.quaternion.premultiply(_ax.copy(_pq2).invert().multiply(_qd).multiply(_pq2));
 }
 const _left = new THREE.Vector3();
+const _upA = new THREE.Vector3(0, 1, 0);
 const _fwdA = new THREE.Vector3();
 /** turn a bone about the world vertical axis */
 function rotWorldY(b: THREE.Object3D, a: number) {
@@ -568,6 +569,10 @@ export class HeroView {
   // arms trail the body's accelerations (pendulum overlap on starts, stops and lunges)
   private swing = 0;
   private swingV = 0;
+  // turns: eyes and chest arrive first, the hips follow (the yaw still to go)
+  private turnLeft = 0;
+  private lead = 0;
+  private leadV = 0;
   // knee give when the body lands (drop-in, knock-ups): sprung so it sinks, overshoots a touch and settles
   private give = 0;
   private giveV = 0;
@@ -742,6 +747,7 @@ export class HeroView {
     const w = this.acting ? 22 : 15;
     this.yawVel += (d * w * w - 2 * w * this.yawVel) * Math.min(dt, 0.05);
     this.yaw += this.yawVel * Math.min(dt, 0.05);
+    this.turnLeft = d;
     // ── lean into acceleration and bank into turns
     const sy = Math.sin(this.yaw);
     const cy = Math.cos(this.yaw);
@@ -811,6 +817,19 @@ export class HeroView {
           const fa = this.bones['foreArm.' + sd];
           if (ua) rotWorldAxis(ua, _left, this.swing);
           if (fa) rotWorldAxis(fa, _left, drag);
+        }
+        // turn lead: what is left of a turn shows up front in the head and chest, so they arrive first
+        // and the body unwinds behind them
+        // (sprung: a new target can swing the goal half a turn in one frame)
+        const leadGoal = this.dead ? 0 : THREE.MathUtils.clamp(this.turnLeft, -1.1, 1.1) * (1 - this.oneW * 0.5);
+        const wl = 16;
+        this.leadV += (wl * wl * (leadGoal - this.lead) - 2 * 0.9 * wl * this.leadV) * hh;
+        this.lead += this.leadV * hh;
+        const lead = this.lead;
+        if (Math.abs(lead) > 1e-3) {
+          rotWorldAxis(sp, _upA, lead * 0.12);
+          rotWorldAxis(ch, _upA, lead * 0.14);
+          rotWorldAxis(hd, _upA, lead * 0.3);
         }
         // landing: chest folds over the bending knees, head stays level, arms ride down a beat late
         if (Math.abs(this.give) > 1e-3) {
