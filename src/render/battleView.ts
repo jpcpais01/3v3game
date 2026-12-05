@@ -33,6 +33,9 @@ interface ProjVis {
   color: string;
   core: THREE.Mesh;
   life: number;
+  /** start distance (for the flight arc) */
+  d0: number;
+  prev: THREE.Vector3;
 }
 
 interface UnitVis {
@@ -368,7 +371,8 @@ export class BattleView {
     if (e.kind === 'arrow') core.scale.set(0.035, 0.035, 0.45);
     core.position.copy(hand);
     this.engine.scene.add(core);
-    this.projs.set(e.id, { id: e.id, kind: e.kind, pos: hand.clone(), dst: e.dst, speed: e.speed, color, core, life: 0 });
+    const d0 = Math.max(0.5, hand.distanceTo(this.chest(e.dst, this.tmp)));
+    this.projs.set(e.id, { id: e.id, kind: e.kind, pos: hand.clone(), dst: e.dst, speed: e.speed, color, core, life: 0, d0, prev: hand.clone() });
     if (e.kind === 'flareorb') sfx.play('whooshFire');
     else if (e.kind === 'arrow') sfx.play('bow');
     else sfx.play('throw', 0.5);
@@ -384,21 +388,30 @@ export class BattleView {
       if (len > 0.001) {
         // slight arc for seeds and embers
         p.pos.addScaledVector(d, Math.min(1, step / len));
-        if (p.kind === 'seed') p.pos.y += Math.sin(Math.min(1, p.life * 2) * Math.PI) * dt * 1.2;
       }
+      // ballistic arc on the visual only (the homing path stays exact): arrows fly flat, seeds and embers loft
+      const prog = THREE.MathUtils.clamp(1 - d.length() / p.d0, 0, 1);
+      const loft = p.kind === 'arrow' ? 0.07 : p.kind === 'seed' ? 0.22 : p.kind === 'flareorb' ? 0.05 : 0.12;
+      p.prev.copy(p.core.position);
       p.core.position.copy(p.pos);
-      if (p.kind === 'arrow') p.core.lookAt(tgt);
+      p.core.position.y += Math.sin(Math.min(1, len > 0.001 ? prog : 1) * Math.PI) * p.d0 * loft;
+      if (p.kind === 'arrow') {
+        // point along the flight direction so the arrow pitches over the top of its arc
+        const v = p.prev.sub(p.core.position).negate();
+        if (v.lengthSq() > 1e-6) p.core.lookAt(v.add(p.core.position));
+        else p.core.lookAt(tgt);
+      }
       p.core.rotation.x += p.kind === 'seed' ? dt * 10 : 0;
       // trails
       const trail = p.kind;
       if (trail === 'ember' || trail === 'flareorb') {
         const big = trail === 'flareorb';
-        this.vfx.emit({ pos: p.pos, spread: big ? 0.12 : 0.05, speed: 0.3, life: [0.15, big ? 0.45 : 0.3], size: [big ? 0.7 : 0.4, 0.05], color: '#ffd36a', color1: '#ff3a0a', alpha: [0.9, 0], frame: FRAME.glow }, big ? 3 : 2);
-        if (big) this.vfx.emit({ pos: p.pos, spread: 0.1, speed: 0.4, up: 0.5, life: [0.4, 0.8], size: [0.25, 0.7], color: '#3a2420', alpha: [0.35, 0], frame: FRAME.smoke, additive: false }, 1);
+        this.vfx.emit({ pos: p.core.position, spread: big ? 0.12 : 0.05, speed: 0.3, life: [0.15, big ? 0.45 : 0.3], size: [big ? 0.7 : 0.4, 0.05], color: '#ffd36a', color1: '#ff3a0a', alpha: [0.9, 0], frame: FRAME.glow }, big ? 3 : 2);
+        if (big) this.vfx.emit({ pos: p.core.position, spread: 0.1, speed: 0.4, up: 0.5, life: [0.4, 0.8], size: [0.25, 0.7], color: '#3a2420', alpha: [0.35, 0], frame: FRAME.smoke, additive: false }, 1);
       } else if (trail === 'arrow') {
-        this.vfx.emit({ pos: p.pos, life: [0.12, 0.2], size: [0.16, 0.02], color: '#bff6ff', color1: '#3fd2ff', alpha: [0.8, 0], frame: FRAME.glow }, 2);
+        this.vfx.emit({ pos: p.core.position, life: [0.12, 0.2], size: [0.16, 0.02], color: '#bff6ff', color1: '#3fd2ff', alpha: [0.8, 0], frame: FRAME.glow }, 2);
       } else if (trail === 'seed') {
-        this.vfx.emit({ pos: p.pos, spread: 0.05, life: [0.2, 0.4], size: [0.18, 0.02], color: '#c8ff9a', color1: '#2fbf5a', alpha: [0.8, 0], frame: FRAME.glow }, 1);
+        this.vfx.emit({ pos: p.core.position, spread: 0.05, life: [0.2, 0.4], size: [0.18, 0.02], color: '#c8ff9a', color1: '#2fbf5a', alpha: [0.8, 0], frame: FRAME.glow }, 1);
       }
     }
   }
