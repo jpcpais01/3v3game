@@ -37,6 +37,9 @@ export interface Action {
 }
 
 interface Dash {
+  /** stop early once this close to unit `stop` (two charges at each other meet instead of crossing) */
+  stop?: number;
+  stopR?: number;
   fx: number;
   fz: number;
   tx: number;
@@ -290,9 +293,9 @@ export class Battle {
     this.emit({ k: 'proj', id, src: src.uid, dst: dst.uid, kind, speed });
   }
 
-  dashTo(u: Unit, tx: number, tz: number, durSec: number) {
+  dashTo(u: Unit, tx: number, tz: number, durSec: number, stop?: Unit, stopR = 0.95) {
     const c = this.clamp(tx, tz);
-    u.dash = { fx: u.x, fz: u.z, tx: c.x, tz: c.z, start: this.tick, end: this.tick + sec(durSec) };
+    u.dash = { fx: u.x, fz: u.z, tx: c.x, tz: c.z, start: this.tick, end: this.tick + sec(durSec), stop: stop?.uid, stopR };
   }
 
   teleport(u: Unit, x: number, z: number) {
@@ -384,9 +387,26 @@ export class Battle {
       const d = u.dash;
       const k = Math.min(1, (t - d.start) / (d.end - d.start));
       const e = 1 - (1 - k) * (1 - k);
+      const px = u.x;
+      const pz = u.z;
       u.x = d.fx + (d.tx - d.fx) * e;
       u.z = d.fz + (d.tz - d.fz) * e;
       if (k >= 1) u.dash = null;
+      const o = d.stop !== undefined ? this.units[d.stop] : undefined;
+      if (o && o.alive && d.stopR !== undefined) {
+        const dx = u.x - o.x;
+        const dz = u.z - o.z;
+        const dl = Math.sqrt(dx * dx + dz * dz);
+        // reached the target (or would pass through it): settle on the near side and end the charge
+        const qx = px - o.x;
+        const qz = pz - o.z;
+        if (dl < d.stopR || dx * qx + dz * qz < 0) {
+          const ql = Math.sqrt(qx * qx + qz * qz) || 1;
+          u.x = o.x + (qx / ql) * Math.min(d.stopR, ql);
+          u.z = o.z + (qz / ql) * Math.min(d.stopR, ql);
+          u.dash = null;
+        }
+      }
     }
 
     if (this.has(u, 'stun')) return;

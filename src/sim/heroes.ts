@@ -76,7 +76,7 @@ const torvak: HeroDef = {
       const d = b.dist(u, t);
       if (d > 1.2) {
         const k = (d - 0.95) / d;
-        b.dashTo(u, u.x + (t.x - u.x) * k, u.z + (t.z - u.z) * k, 0.38);
+        b.dashTo(u, u.x + (t.x - u.x) * k, u.z + (t.z - u.z) * k, 0.38, t);
         b.emit({ k: 'fx', name: 'charge', src: u.uid, dst: t.uid });
       }
     },
