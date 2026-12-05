@@ -263,7 +263,10 @@ export class Archery {
       if (target) target = this.lastT; // keep aiming where the shot went while the arms come down
     }
     const raise = sstep(0, i * 0.5, p);
-    const raw = active ? raise : 0;
+    // after the release the arms start coming down inside the clip (holding the follow-through until the
+    // clip ended froze her for ~0.6 s on long shots like Thunderhead)
+    const settle = 0.7 * sstep(i + (1 - i) * 0.3, 1, p);
+    const raw = active ? raise * (1 - settle) : 0;
     this.shape = raw >= this.shape ? raw : Math.max(raw, this.shape - dt / 0.36);
     const w = this.w * sstep(0, 1, this.shape);
     if (w < 0.002 || !target) {
