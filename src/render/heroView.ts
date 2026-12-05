@@ -13,6 +13,7 @@ import { TEAM_COLORS } from './arena';
 import { FootIK } from './footIk';
 import { WeaponTrail } from './trail';
 import { Archery } from './archery';
+import { CastLayer } from './castLayer';
 
 const TRAIL_COLOR: Partial<Record<HeroId, string>> = { torvak: '#9fd0ff', nyx: '#a86bff', sylvara: '#7dff9a' };
 
@@ -385,6 +386,8 @@ export class HeroView {
       }
     this.ik = new FootIK(this.bones, this.group);
     this.boneList = Object.values(this.bones);
+    // Cinderra's free hand gathers, coils and hurls her spells (the staff stays in the other)
+    if (HERO_STYLE[id] === 'mage' && this.bones['upperArm.L'] && this.bones['spine']) this.cast = new CastLayer(this.bones as Record<string, THREE.Bone>, 'L');
     if (HERO_STYLE[id] === 'archer' && this.bones['upperArm.L'] && this.bones['fingers.R']) {
       this.archery = new Archery(this.bones, this.model);
       this.group.add(this.archery.object);
@@ -429,6 +432,10 @@ export class HeroView {
    */
   playOnce(name: OneShotName, impactIn?: number, total?: number) {
     if (name === 'Hit' && this.pending) return; // a strike is about to start: don't let a flinch cancel it
+    if (this.cast) {
+      if (name === 'Cast' && impactIn && !this.dead) this.cast.start(this.time, impactIn);
+      else if (name === 'Death' || name === 'Special') this.cast.stop();
+    }
     if (name === 'Attack2' && !this.actions.has('Attack2')) name = 'Attack';
     let clipName: string = name;
     if ((name === 'Attack' || name === 'Attack2') && this.actions.has('Attack3')) {
@@ -537,6 +544,7 @@ export class HeroView {
   private boneList: THREE.Bone[] = [];
   private mixed: THREE.Quaternion[] = [];
   private archery: Archery | null = null;
+  private cast: CastLayer | null = null;
   private oneW = 0;
   private lastImpact = 0.6;
   private prevOne: { a: THREE.AnimationAction; w0: number; t0: number; dur: number } | null = null;
@@ -802,6 +810,14 @@ export class HeroView {
     const sq = Math.max(-0.25, Math.min(0.25, this.squash * 0.035));
     this.model.scale.set(this.height * (1 + sq * 0.6), this.height * (1 - sq), this.height * (1 + sq * 0.6));
     this.model.position.set(this.kb.x * 0.12 + jx, this.lift + this.hover * (0.25 + Math.sin(this.time * 6) * 0.05), this.kb.y * 0.12 + jz);
+    // ── spell cast: torso wind-up, then the casting arm (needs the final body transform)
+    if (this.cast && !dev) {
+      this.cast.body(this.time, this.yaw);
+      if (this.cast.sink > 0) this.model.position.y -= this.cast.sink * 0.035 * this.height;
+      else if (this.cast.sink < 0) this.model.position.y -= this.cast.sink * 0.015 * this.height;
+      this.group.updateMatrixWorld(true);
+      this.cast.arm(this.time, this.yaw, this.lookTarget);
+    }
     // ── archery arms (needs the final body transform)
     if (this.archery && !dev) {
       const o = this.one;

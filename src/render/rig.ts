@@ -870,15 +870,15 @@ function styleClips(style: AnimStyle, st: (o?: PoseSpec) => Pose): ClipSpec[] {
           ]),
         },
         {
-          // gather a flare orb between the hands and push it forward
+          // gather a flare orb and push it forward (the staff stays steady; the free arm is solved by CastLayer)
           name: 'Cast',
           duration: 0.85,
           loop: false,
           impact: 0.5,
           pose: keys([
             [0, st()],
-            [0.3, st({ armL: { down: 0.9, fwd: 0.6, elbow: 1.7, twist: 0.8 }, armR: { down: 1.0, fwd: 0.5, elbow: 1.5, twist: -0.4 }, spine: [-0.15, 0.3, 0], legR: { lift: -0.3, knee: 0.3 }, hip: [0, -0.02, -0.02] })],
-            [0.42, st({ armL: { down: 1.2, fwd: 1.55, elbow: 0.05, wrist: -0.8 }, armR: { down: 1.2, fwd: 0.9, elbow: 0.6 }, spine: [0.25, -0.15, 0], legL: { lift: 0.4, knee: 0.4 }, hip: [0, -0.03, 0.04] }), easeIn],
+            [0.3, st({ armL: { down: 0.9, fwd: 0.6, elbow: 1.7, twist: 0.8 }, armR: { down: 1.22, fwd: 0.26, elbow: 1.0 }, spine: [-0.15, 0.3, 0], legR: { lift: -0.3, knee: 0.3 }, hip: [0, -0.02, -0.02] })],
+            [0.42, st({ armL: { down: 1.2, fwd: 1.55, elbow: 0.05, wrist: -0.8 }, armR: { down: 1.2, fwd: 0.4, elbow: 0.85 }, spine: [0.25, -0.15, 0], legL: { lift: 0.4, knee: 0.4 }, hip: [0, -0.03, 0.04] }), easeIn],
             [0.85, st()],
           ]),
         },
