@@ -114,7 +114,7 @@ export class Overhead {
     const el = this.pool.pop() ?? document.createElement('div');
     el.className = `ftext ${kind}${big ? ' big' : ''}`;
     el.textContent = txt;
-    const dx = (Math.random() - 0.5) * 36;
+    const dx = (Math.random() - 0.5) * 10;
     el.style.left = `${x + dx}px`;
     el.style.top = `${y}px`;
     this.root.appendChild(el);

@@ -144,6 +144,11 @@ export class BattleView {
     const v = this.units[uid].view;
     return out.copy(v.group.position).setY(v.height * 0.5 + 0.2);
   }
+  private sideFlip = 1;
+  private sideOff() {
+    this.sideFlip = -this.sideFlip;
+    return this.sideFlip * (26 + Math.random() * 14);
+  }
   private head(uid: number, out = new THREE.Vector3()) {
     const v = this.units[uid].view;
     return out.copy(v.group.position).setY(v.height * 0.95 + 0.25);
@@ -416,9 +421,10 @@ export class BattleView {
           dst.view.hitStop(stop, e.crit ? 0.07 : 0.04);
           if (melee) srcVis!.view.hitStop(stop);
         }
-        const p = this.head(e.dst, this.tmp);
+        // numbers pop beside the body (not on the HP bar) and drift upward
+        const p = this.tmp.copy(dst.view.group.position).setY(dst.view.height * 0.62);
         this.engine.toScreen(p, this.scr);
-        if (this.scr.visible) this.overhead.text(this.scr.x, this.scr.y - 10, `${e.amt}${e.crit ? '!' : ''}`, e.crit ? 'crit' : e.type, e.crit || e.amt > 200);
+        if (this.scr.visible) this.overhead.text(this.scr.x + this.sideOff(), this.scr.y, `${e.amt}${e.crit ? '!' : ''}`, e.crit ? 'crit' : e.type, e.crit || e.amt > 200);
         if (e.amt > 220) this.engine.shake(Math.min(0.35, e.amt / 1200));
         if (e.crit) {
           sfx.play('crit');
@@ -430,9 +436,10 @@ export class BattleView {
         break;
       }
       case 'heal': {
-        const p = this.head(e.dst, this.tmp);
+        const hv = this.uv(e.dst).view;
+        const p = this.tmp.copy(hv.group.position).setY(hv.height * 0.62);
         this.engine.toScreen(p, this.scr);
-        if (this.scr.visible && e.amt >= 8) this.overhead.text(this.scr.x, this.scr.y - 10, `+${e.amt}`, 'heal', e.amt > 150);
+        if (this.scr.visible && e.amt >= 8) this.overhead.text(this.scr.x + this.sideOff(), this.scr.y, `+${e.amt}`, 'heal', e.amt > 150);
         this.vfx.emit({ pos: this.feet(e.dst), spread: 0.45, spreadY: 0.1, up: 2.2, life: [0.5, 0.9], size: [0.16, 0.03], color: '#c8ffd0', color1: '#3aff7a', frame: FRAME.star, drag: 1 }, 8);
         this.uv(e.dst).view.tint(0.1, new THREE.Color('#5aff8a'));
         break;
