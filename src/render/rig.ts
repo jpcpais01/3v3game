@@ -952,7 +952,7 @@ function styleClips(style: AnimStyle, st: (o?: PoseSpec) => Pose): ClipSpec[] {
             if (t < 0.25)
               return lerpPose(
                 st(),
-                st({ armL: { down: 1.3, fwd: -0.6, elbow: 0.2 }, armR: { down: 1.3, fwd: -0.6, elbow: 0.2 }, spine: [0.6, 0, 0], legL: { lift: 1.0, knee: 1.8 }, legR: { lift: 0.3, knee: 1.8 }, hip: [0, -0.18, 0] }),
+                st({ armL: { down: 1.3, fwd: -0.6, elbow: 0.2 }, armR: { down: 1.3, fwd: -0.6, elbow: 0.2 }, spine: [0.32, 0, 0], head: [-0.15, 0, 0], legL: { lift: 1.0, knee: 1.8 }, legR: { lift: 0.3, knee: 1.8 }, hip: [0, -0.2, 0] }),
                 smooth(t / 0.25),
               );
             // strikes: snap between lunges
@@ -960,18 +960,21 @@ function styleClips(style: AnimStyle, st: (o?: PoseSpec) => Pose): ClipSpec[] {
             const lunge = st({
               armL: { down: 1.0, fwd: 1.5, elbow: 0.1, twist: 0.5 },
               armR: { down: 0.3, fwd: 0.6, elbow: 1.3 },
-              spine: [0.45, -0.5, 0],
-              legL: { lift: 0.9, knee: 0.9 },
-              legR: { lift: -0.5, knee: 0.3 },
-              hip: [0, -0.1, 0.05],
+              // the lunge lives in the legs; chest stays up (it read as permanently hunched)
+              spine: [0.18, -0.5, 0],
+              chest: [-0.05, -0.1, 0],
+              legL: { lift: 1.0, knee: 1.15 },
+              legR: { lift: -0.5, knee: 0.35 },
+              hip: [0, -0.15, 0.05],
             });
             const lunge2 = st({
               armR: { down: 1.0, fwd: 1.5, elbow: 0.1, twist: -0.5 },
               armL: { down: 0.3, fwd: 0.6, elbow: 1.3 },
-              spine: [0.45, 0.5, 0],
-              legR: { lift: 0.9, knee: 0.9 },
-              legL: { lift: -0.5, knee: 0.3 },
-              hip: [0, -0.1, 0.05],
+              spine: [0.18, 0.5, 0],
+              chest: [-0.05, 0.1, 0],
+              legR: { lift: 1.0, knee: 1.15 },
+              legL: { lift: -0.5, knee: 0.35 },
+              hip: [0, -0.15, 0.05],
             });
             const idx = Math.floor((t - 0.25) / 0.3);
             const p = idx % 2 === 0 ? lerpPose(lunge2, lunge, easeOut(Math.min(1, k * 4))) : lerpPose(lunge, lunge2, easeOut(Math.min(1, k * 4)));
