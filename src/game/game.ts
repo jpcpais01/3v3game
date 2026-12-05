@@ -146,6 +146,15 @@ export class Game {
     this.battle?.update(dt);
     if (this.battle && this.phase === 'battle') this.followAction(dt);
     for (const v of this.showcase) v.update(dt);
+    // the line-up shows off now and then
+    if (this.showcase.length) {
+      this.flourishT -= dt;
+      if (this.flourishT <= 0) {
+        this.flourishT = 2.8 + Math.random() * 2.5;
+        const v = this.showcase[Math.floor(Math.random() * this.showcase.length)];
+        if (!v.acting) v.playOnce(Math.random() < 0.5 ? 'Attack' : 'Cast');
+      }
+    }
     this.vfx.update(dt);
     if (this.phase === 'plan' && this.timerEl && this.planDeadline) {
       const left = Math.max(0, Math.ceil((this.planDeadline - performance.now()) / 1000));
@@ -844,6 +853,7 @@ export class Game {
 
   /** Broadcast-style camera: drifts toward the fight's centre, pushes in when it tightens and on the winners at the end. */
   private camFocus = new THREE.Vector3();
+  private flourishT = 1.5;
   private followAction(dt: number) {
     const b = this.battle!;
     const m = this.match!;

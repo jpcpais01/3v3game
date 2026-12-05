@@ -545,16 +545,22 @@ export function buildClipSpecs(style: AnimStyle): ClipSpec[] {
     duration: 1.6,
     loop: true,
     pose: (t) => {
-      const k = (t / 1.6) * TAU;
-      const j = Math.max(0, sin(k * 2)) ;
+      // two triumphant hops per loop: crouch, spring, tuck, land with a squash
+      const ph = ((t / 1.6) * 2) % 1;
+      const sm2 = (x: number) => x * x * (3 - 2 * x);
+      const crouch = ph < 0.22 ? sm2(ph / 0.22) : ph > 0.7 ? 1 - sm2((ph - 0.7) / 0.3) : 0;
+      const air = ph >= 0.22 && ph <= 0.7 ? sin(((ph - 0.22) / 0.48) * Math.PI) : 0;
+      const pump = crouch * 0.7 - air * 0.25;
+      const offUp = style === 'knight' ? { down: 0.95, fwd: 0.75, elbow: 1.25 } : { down: 1.05 - air * 0.6, fwd: 0.55, elbow: 1.5 - air * 0.4, twist: 0.3 };
       return P({
-        armL: style === 'knight' ? { down: 0.9, fwd: 0.6, elbow: 1.2 } : { down: -0.3 - j * 0.3, fwd: 0.3, elbow: 0.3 },
-        armR: { down: -1.1 - j * 0.3, fwd: 0.5, elbow: 0.4 - j * 0.2 },
-        legL: { lift: j * 0.4, knee: j * 0.8, spread: 0.08 },
-        legR: { lift: j * 0.3, knee: j * 0.7, spread: 0.08 },
-        spine: [-0.12, 0, 0],
-        head: [-0.25, 0, 0],
-        hip: [0, j * 0.1, 0],
+        armL: offUp,
+        armR: { down: -1.4 + pump, fwd: 0.3 + crouch * 0.3, elbow: 0.15 + crouch * 0.9, twist: -0.2 },
+        legL: { lift: 0.25 + crouch * 0.4 + air * 0.35, knee: 0.3 + crouch * 0.9 + air * 0.7, spread: 0.08, foot: -air * 0.3 },
+        legR: { lift: 0.2 + crouch * 0.4 + air * 0.25, knee: 0.3 + crouch * 0.9 + air * 0.8, spread: 0.08, foot: -air * 0.3 },
+        spine: [-0.1 + crouch * 0.25 - air * 0.12, 0.1, 0],
+        chest: [-0.05 - air * 0.1, 0, 0],
+        head: [-0.2 - air * 0.15, 0, 0],
+        hip: [0, -0.03 - crouch * 0.07 + air * 0.16, 0],
       });
     },
   });
@@ -825,8 +831,8 @@ function styleClips(style: AnimStyle, st: (o?: PoseSpec) => Pose): ClipSpec[] {
           impact: 0.5,
           pose: keys([
             [0, st()],
-            [0.38, st({ armL: { down: -1.25, fwd: 0.9, elbow: 0.05 }, armR: { down: -0.7, fwd: 0.9, elbow: 2.2 }, spine: [-0.35, 0.3, 0], head: [-0.7, 0, 0], legL: { lift: 0.3, knee: 0.3 }, hip: [0, 0.02, 0] })],
-            [0.55, st({ armL: { down: -1.25, fwd: 0.9, elbow: 0.05 }, armR: { down: 0.4, fwd: -0.2, elbow: 0.3 }, spine: [-0.4, 0.3, 0], head: [-0.75, 0, 0], legL: { lift: 0.3, knee: 0.3 }, hip: [0, 0.05, 0] }), easeOut],
+            [0.38, st({ armL: { down: -1.3, fwd: 0.35, elbow: 0.05 }, armR: { down: -0.9, fwd: 0.35, elbow: 2.2 }, spine: [-0.35, 0.3, 0], head: [-0.7, 0, 0], legL: { lift: 0.3, knee: 0.3 }, hip: [0, 0.02, 0] })],
+            [0.55, st({ armL: { down: -1.3, fwd: 0.35, elbow: 0.05 }, armR: { down: 0.5, fwd: -0.4, elbow: 0.3 }, spine: [-0.4, 0.3, 0], head: [-0.75, 0, 0], legL: { lift: 0.3, knee: 0.3 }, hip: [0, 0.05, 0] }), easeOut],
             [1.1, st()],
           ]),
         },
@@ -871,8 +877,8 @@ function styleClips(style: AnimStyle, st: (o?: PoseSpec) => Pose): ClipSpec[] {
           pose: keys([
             [0, st()],
             [0.25, st({ armL: { down: 1.3, fwd: 0.6, elbow: 1.2 }, armR: { down: 1.3, fwd: 0.6, elbow: 1.2 }, spine: [0.3, 0, 0], head: [0.3, 0, 0], legL: { lift: 0.3, knee: 0.6 }, legR: { lift: 0.3, knee: 0.6 }, hip: [0, -0.07, 0] })],
-            [0.6, st({ armL: { down: -0.45, fwd: 0.2, elbow: 0.1, wrist: -0.6 }, armR: { down: -0.45, fwd: 0.2, elbow: 0.1 }, spine: [-0.25, 0, 0], head: [-0.5, 0, 0], legL: { lift: 0.1, knee: 0.3, foot: 0.5 }, legR: { lift: 0.05, knee: 0.35, foot: 0.5 }, hip: [0, 0.12, 0] }), easeOut],
-            [1.0, st({ armL: { down: -0.4, fwd: 0.2, elbow: 0.1 }, armR: { down: -0.4, fwd: 0.2, elbow: 0.1 }, spine: [-0.22, 0, 0], head: [-0.45, 0, 0], legL: { lift: 0.1, knee: 0.3, foot: 0.5 }, legR: { lift: 0.05, knee: 0.35, foot: 0.5 }, hip: [0, 0.1, 0] })],
+            [0.6, st({ armL: { down: -1.05, fwd: 0.35, elbow: 0.35, wrist: -0.6 }, armR: { down: -1.15, fwd: 0.35, elbow: 0.25 }, spine: [-0.25, 0, 0], head: [-0.5, 0, 0], legL: { lift: 0.1, knee: 0.3, foot: 0.5 }, legR: { lift: 0.05, knee: 0.35, foot: 0.5 }, hip: [0, 0.12, 0] }), easeOut],
+            [1.0, st({ armL: { down: -1.0, fwd: 0.35, elbow: 0.4 }, armR: { down: -1.1, fwd: 0.35, elbow: 0.3 }, spine: [-0.22, 0, 0], head: [-0.45, 0, 0], legL: { lift: 0.1, knee: 0.3, foot: 0.5 }, legR: { lift: 0.05, knee: 0.35, foot: 0.5 }, hip: [0, 0.1, 0] })],
             [1.3, st()],
           ]),
         },
