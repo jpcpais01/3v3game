@@ -435,6 +435,16 @@ button { font-family: inherit; color: inherit; border: 0; background: none; curs
 .glossary { padding: 14px 18px 0; color: var(--dim); font-size: 12px; line-height: 1.6; }
 .glossary b { color: var(--muted); }
 
+.help-head { text-align: center; padding: 22px 18px 4px; }
+.help-head h3 { margin: 6px 0 10px; font: 900 28px var(--display); color: var(--gold-hi); }
+.help-head .ornament { width: 200px; margin: 0 auto 6px; }
+.howto { display: grid; grid-template-columns: 38px 1fr; gap: 12px; padding: 10px 18px; align-items: start; }
+.howto .num { width: 34px; height: 34px; display: grid; place-items: center; transform: rotate(45deg); border-radius: 7px; margin: 4px 0 0 2px; background: linear-gradient(135deg, #fff1c0, #c4801f 50%, #6d3f0f); font: 900 15px var(--display); color: #2a1503; box-shadow: 0 4px 10px rgba(0,0,0,.5); }
+.howto .num i { transform: rotate(-45deg); font-style: normal; line-height: 1; }
+.howto b { display: flex; align-items: center; gap: 8px; font: 700 16px var(--display); color: #fff; }
+.howto b .ico { color: var(--gold); width: 18px; height: 18px; }
+.howto p { margin: 4px 0 0; color: #d3cbe4; font-size: 14px; line-height: 1.5; }
+
 /* ───────── misc ───────── */
 .toast { position: absolute; left: 50%; bottom: calc(190px + var(--safe-b)); transform: translateX(-50%); max-width: 90vw; display: flex; align-items: center; gap: 8px; padding: 11px 18px; font-size: 14px; font-weight: 600; border-radius: 12px; z-index: 8; text-align: center;
   background: linear-gradient(180deg, rgba(34, 31, 78, 0.96), rgba(13, 11, 34, 0.97)) padding-box, linear-gradient(180deg, var(--gold-line), rgba(246, 207, 114, 0.15)) border-box; border: 1px solid transparent; box-shadow: 0 12px 30px rgba(0, 0, 0, 0.5); animation: toastIn 0.35s var(--ease-back) both; }
@@ -451,6 +461,16 @@ button { font-family: inherit; color: inherit; border: 0; background: none; curs
 @media (min-height: 760px) {
   .card { width: min(18.6vw, 104px); }
 }
+@media (orientation: landscape) and (max-height: 820px) {
+  .card { width: min(9vw, 84px); }
+  .cards { margin-bottom: 8px; }
+  .tray { padding-top: 14px; }
+  .btn.hero-btn { min-height: 56px; font-size: 20px; }
+}
+@media (max-width: 360px) {
+  .btn.hero-btn { font-size: 18px; letter-spacing: 0.06em; padding: 0 26px; }
+}
+.btn { white-space: nowrap; }
 @media (max-width: 350px) {
   .score .side { min-width: 88px; padding-right: 24px; }
   .score .side.enemy { padding-left: 24px; padding-right: 10px; }
