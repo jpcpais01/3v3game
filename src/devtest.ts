@@ -140,6 +140,17 @@ export async function devtest() {
         fn();
       }
     };
+    if ((window as any).__labMode === 'victory') {
+      v.playLoop(t > 0.3 ? 'Victory' : 'Idle');
+      v.update(dt);
+      return;
+    }
+    if ((window as any).__labMode === 'flourish') {
+      v.playLoop('Idle');
+      once('f', 0.3, () => v.playOnce('Flourish'));
+      v.update(dt);
+      return;
+    }
     // 0–1.2 idle · 1.2–4.2 run a loop · 4.2 stop · attacks · cast · special · hits · death
     if (t > 1.2 && t < 4.2) {
       const a = ((t - 1.2) / 3) * Math.PI * 2;

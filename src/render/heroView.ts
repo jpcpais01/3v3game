@@ -6,13 +6,14 @@ import { autoRig } from './autorig';
 import { loadGLB, type Manifest, type WeaponManifest } from './assets';
 import { makeHeroFx, patchHeroMaterial, type HeroFx } from './heroMaterial';
 import { HERO_HEIGHT, HERO_STYLE, proceduralHero } from './procedural';
+import { applyMocap, loadMocap } from './mocap';
 import { bakeClip, boneRestPositions, buildClipSpecs, buildSkeleton, knuckle, type BoneName, type Landmarks } from './rig';
 import { G } from './shared';
 import { TEAM_COLORS } from './arena';
 import { FootIK } from './footIk';
 import { WeaponTrail } from './trail';
 
-const TRAIL_COLOR: Partial<Record<HeroId, string>> = { torvak: '#9fd0ff', nyx: '#a86bff', cinderra: '#ff9a3a', sylvara: '#7dff9a' };
+const TRAIL_COLOR: Partial<Record<HeroId, string>> = { torvak: '#9fd0ff', nyx: '#a86bff', sylvara: '#7dff9a' };
 
 interface Template {
   kind: 'procedural' | 'glb';
@@ -27,6 +28,7 @@ const templates = new Map<HeroId, Template>();
 
 /** Prepares all 5 heroes: loads + auto-rigs any GLB in the manifest, else builds the stand-in. */
 export async function prepareHeroes(renderer: THREE.WebGLRenderer, manifest: Manifest) {
+  await loadMocap();
   await Promise.all(
     HERO_IDS.map(async (id) => {
       const m = manifest.heroes[id];
@@ -39,7 +41,8 @@ export async function prepareHeroes(renderer: THREE.WebGLRenderer, manifest: Man
             const ws = await loadGLB(renderer, w.file);
             attachWeapon(rig, stance, ws, w);
           }
-          const clips = buildClipSpecs(HERO_STYLE[id]).map((s) => bakeClip(s, boneRestPositions(rig.L), 1));
+          const rest = boneRestPositions(rig.L);
+          const clips = applyMocap(HERO_STYLE[id], buildClipSpecs(HERO_STYLE[id]).map((s) => bakeClip(s, rest, 1)), rest.hips);
           templates.set(id, { kind: 'glb', L: rig.L, clips, glb: rig.group, height: m.height });
           return;
         } catch (e) {
@@ -47,7 +50,8 @@ export async function prepareHeroes(renderer: THREE.WebGLRenderer, manifest: Man
         }
       }
       const p = proceduralHero(id);
-      const clips = buildClipSpecs(HERO_STYLE[id]).map((s) => bakeClip(s, boneRestPositions(p.L), 1));
+      const rest = boneRestPositions(p.L);
+      const clips = applyMocap(HERO_STYLE[id], buildClipSpecs(HERO_STYLE[id]).map((s) => bakeClip(s, rest, 1)), rest.hips);
       templates.set(id, { kind: 'procedural', L: p.L, clips, geo: p.geo });
     }),
   );
@@ -319,7 +323,9 @@ export class HeroView {
     // the run cycle covers two strides of 2·hip·sin(swing): play it at the speed that keeps feet planted
     const hipH = (t.L.hips.y / (t.L.height || 1)) * this.height;
     // a step covers hip·(sin(flex) + sin(extension)); two steps per cycle
-    this.runRef = (2 * hipH * (Math.sin(1.05) + Math.sin(0.62))) / RUN_CYCLE;
+    const runClip = t.clips.find((c) => c.name === 'Run');
+    // mocap jog ≈ 3.3 hip-heights/s and sprint ≈ 5.5 at their native rate (stride of a real runner)
+    this.runRef = runClip?.userData.mocap ? hipH * (runClip.duration < 0.8 ? 5.5 : 3.3) : (2 * hipH * (Math.sin(1.05) + Math.sin(0.62))) / RUN_CYCLE;
     this.yaw = this.yawGoal = team === 1 ? Math.PI : 0;
     this.model.rotation.y = this.yaw;
     // team ring
@@ -368,7 +374,7 @@ export class HeroView {
    * Play a one-shot clip so its impact frame lands `impactIn` seconds from now
    * (keeps animation in sync with the simulation's hit timing).
    */
-  playOnce(name: 'Attack' | 'Attack2' | 'Cast' | 'Special' | 'Death' | 'Hit', impactIn?: number, total?: number) {
+  playOnce(name: 'Attack' | 'Attack2' | 'Cast' | 'Special' | 'Death' | 'Hit' | 'Flourish', impactIn?: number, total?: number) {
     if (name === 'Attack2' && !this.actions.has('Attack2')) name = 'Attack';
     const a = this.actions.get(name);
     if (!a) return;

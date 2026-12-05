@@ -1,0 +1,2 @@
+mocap.json is retargeted from the Universal Animation Library and Universal Animation Library 2
+by Quaternius (https://quaternius.com), licensed CC0 1.0. Regenerate with scripts/retarget-mocap.mjs.

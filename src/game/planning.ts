@@ -226,9 +226,17 @@ export class Planner {
       }
   }
 
+  private fidgetT = 3 + Math.random() * 2;
   update(dt: number) {
     for (const s of this.slots) s.view.update(dt);
     this.ghost?.update(dt);
+    // placed heroes show off now and then while the player plans
+    this.fidgetT -= dt;
+    if (this.fidgetT <= 0) {
+      this.fidgetT = 3.5 + Math.random() * 3;
+      const idle = this.slots.filter((s) => !s.view.acting);
+      if (idle.length && !this.ghost) idle[Math.floor(Math.random() * idle.length)].view.playOnce('Flourish');
+    }
   }
 
   /** Hand the heroes over to the battle (views are recreated there). */
