@@ -1023,6 +1023,7 @@ export class Game {
     setTimeout(() => row.classList.add('out'), 2600);
     setTimeout(() => row.remove(), 3000);
 
+    sfx.play('kill', 0.5);
     this.kills.n++;
     let call = '';
     if (this.kills.n === 1) call = 'First Blood';
@@ -1041,6 +1042,7 @@ export class Game {
       c.innerHTML = `<b>${call}</b><small>${killer.def.name}</small>`;
       this.hud.querySelector('.callout')?.remove();
       this.hud.appendChild(c);
+      sfx.play('callout', ally ? 0.9 : 0.6);
       setTimeout(() => c.remove(), 1700);
       if (ally) buzz([18, 40, 18]);
     }
