@@ -875,8 +875,10 @@ export class Game {
     const teams: [Placement[], Placement[]] = m.myTeam === 0 ? [mine, opp] : [opp, mine];
     const seed = m.mode === 'online' ? hashString(`${m.room}:${m.matchNo}:${m.round}`) : (Math.random() * 2 ** 32) >>> 0;
     this.overhead.root.style.opacity = "";
+    this.kills = { n: 0, streak: new Map() };
     this.battle = new BattleView(this.engine, this.vfx, this.overhead, teams, seed, m.myTeam, {
       onSpecial: (u) => this.specialBanner(u),
+      onDeath: (u, killer) => this.killFeed(u, killer),
       onEnd: (w) => this.onBattleEnd(w),
       onOvertime: () => {
         const s = document.createElement('div');
@@ -987,6 +989,50 @@ export class Game {
       sb.style.transform = `scaleX(${Math.min(1, u.surge / u.def.surgeMax)})`;
       sb.classList.toggle('full', u.surge >= u.def.surgeMax);
       n.classList.toggle('dead', !u.alive);
+    }
+  }
+
+  private kills = { n: 0, streak: new Map<number, { c: number; at: number }>() };
+  /** Kill feed above the roster, plus First Blood / Double Kill callouts. */
+  private killFeed(victim: Unit, killer: Unit | undefined) {
+    const m = this.match;
+    if (!m) return;
+    let feed = this.hud.querySelector('.killfeed') as HTMLElement | null;
+    if (!feed) {
+      feed = document.createElement('div');
+      feed.className = 'killfeed passthrough';
+      this.hud.appendChild(feed);
+    }
+    const side = (u: Unit) => (u.team === m.myTeam ? 'ally' : 'enemy');
+    const face = (u: Unit) => `<span class="kf-face ${side(u)}" style="--c:${u.def.color}"><img src="${this.portraits[u.def.id]}" /></span>`;
+    const row = document.createElement('div');
+    row.className = `kf-row ${killer ? side(killer) : side(victim) === 'ally' ? 'enemy' : 'ally'}`;
+    row.innerHTML = `${killer ? face(killer) : ''}<span class="kf-icon">${ICON.swords}</span>${face(victim)}`;
+    feed.prepend(row);
+    while (feed.children.length > 3) feed.lastElementChild!.remove();
+    setTimeout(() => row.classList.add('out'), 2600);
+    setTimeout(() => row.remove(), 3000);
+
+    this.kills.n++;
+    let call = '';
+    if (this.kills.n === 1) call = 'First Blood';
+    if (killer) {
+      const now = performance.now();
+      const st = this.kills.streak.get(killer.uid);
+      const c = st && now - st.at < 4500 ? st.c + 1 : 1;
+      this.kills.streak.set(killer.uid, { c, at: now });
+      if (c === 2) call = 'Double Kill';
+      else if (c >= 3) call = 'Triple Kill';
+    }
+    if (call && killer) {
+      const ally = killer.team === m.myTeam;
+      const c = document.createElement('div');
+      c.className = `callout ${ally ? 'ally' : 'enemy'} passthrough`;
+      c.innerHTML = `<b>${call}</b><small>${killer.def.name}</small>`;
+      this.hud.querySelector('.callout')?.remove();
+      this.hud.appendChild(c);
+      setTimeout(() => c.remove(), 1700);
+      if (ally) buzz([18, 40, 18]);
     }
   }
 

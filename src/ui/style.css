@@ -507,3 +507,21 @@ button { font-family: inherit; color: inherit; border: 0; background: none; curs
   .score .side.enemy { padding-left: 24px; padding-right: 10px; }
   .btn { font-size: 16px; padding: 0 22px; }
 }
+
+/* ───────── battle: kill feed & callouts ───────── */
+.killfeed { position: absolute; left: 0; right: 0; bottom: calc(92px + var(--safe-b)); display: flex; flex-direction: column; align-items: center; gap: 5px; pointer-events: none; }
+.kf-row { display: flex; align-items: center; gap: 8px; padding: 4px 10px; border-radius: 22px; background: linear-gradient(90deg, transparent, rgba(8, 6, 24, 0.82) 18%, rgba(8, 6, 24, 0.82) 82%, transparent); animation: kfIn 0.35s var(--ease-out) both; transition: opacity 0.4s, transform 0.4s; }
+.kf-row.out { opacity: 0; transform: translateY(6px); }
+.kf-row .kf-icon { width: 18px; height: 18px; color: var(--gold-hi); filter: drop-shadow(0 0 6px rgba(255, 200, 90, 0.7)); }
+.kf-row.ally .kf-icon { color: #8fd0ff; } .kf-row.enemy .kf-icon { color: #ff8a96; }
+.kf-row .kf-icon svg { width: 100%; height: 100%; }
+.kf-face { width: 30px; height: 30px; border-radius: 8px; overflow: hidden; background: radial-gradient(circle at 50% 35%, var(--c), #0b0920 80%); box-shadow: 0 0 0 1.5px #5ab8ff; }
+.kf-face.enemy { box-shadow: 0 0 0 1.5px #ff5a6a; }
+.kf-face img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 8%; transform: scale(1.3); transform-origin: 50% 8%; }
+.kf-row .kf-face:last-child { filter: grayscale(0.85) brightness(0.8); }
+@keyframes kfIn { from { opacity: 0; transform: scale(0.7); } }
+.callout { position: absolute; left: 0; right: 0; top: 34%; text-align: center; pointer-events: none; animation: callIn 1.7s var(--ease-out) both; }
+.callout b { display: block; font: 900 34px var(--display); letter-spacing: 0.04em; color: transparent; background: linear-gradient(180deg, #fff, #9fd8ff 50%, #2f7fe0); -webkit-background-clip: text; background-clip: text; filter: drop-shadow(0 3px 0 #0a2450) drop-shadow(0 0 22px rgba(80, 170, 255, 0.85)); }
+.callout.enemy b { background-image: linear-gradient(180deg, #fff, #ffb0b8 50%, #d0283c); filter: drop-shadow(0 3px 0 #4a0a14) drop-shadow(0 0 22px rgba(255, 70, 90, 0.85)); }
+.callout small { display: block; margin-top: 2px; font: 700 12px var(--cond); letter-spacing: 0.34em; text-transform: uppercase; color: rgba(255, 255, 255, 0.85); text-shadow: 0 1px 4px #000; }
+@keyframes callIn { 0% { opacity: 0; transform: scale(1.8); } 14% { opacity: 1; transform: scale(1); } 80% { opacity: 1; transform: scale(1.02); } 100% { opacity: 0; transform: scale(1.06) translateY(-8px); } }

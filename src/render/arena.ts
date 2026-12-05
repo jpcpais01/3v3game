@@ -399,8 +399,11 @@ export class Arena {
 
   /** Board colours are relative to the viewer: your half is always blue. */
   private persp = 0;
+  private static readonly DIM_ENEMY = TEAM_COLORS.map((c) => c.clone().multiplyScalar(0.5));
   private rowColor(row: number) {
-    return TEAM_COLORS[(row < 3 ? 0 : 1) ^ this.persp];
+    // your half reads clearly; the enemy half is a quieter hint of red
+    const t = (row < 3 ? 0 : 1) ^ this.persp;
+    return t === this.persp ? TEAM_COLORS[t] : Arena.DIM_ENEMY[t];
   }
   setPerspective(team: number) {
     if (this.persp === team) return;
