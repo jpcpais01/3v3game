@@ -566,6 +566,8 @@ export function buildClipSpecs(style: AnimStyle): ClipSpec[] {
   });
 
   clips.push(...styleClips(style, st));
+  const alt = altAttack(style, st);
+  if (alt) clips.push(alt);
   // weapon hands stay closed around their weapon in every clip
   const g = GRIP[style];
   return clips.map((c) => ({
@@ -594,6 +596,79 @@ const GRIP: Record<AnimStyle, { L: [number, number] | null; R: [number, number] 
   archer: { L: FIST, R: [0.95, 0.6] },
   druid: { L: null, R: FIST },
 };
+
+/** A second basic attack per style, alternated with the first so strings of hits don't repeat. */
+function altAttack(style: AnimStyle, st: (o?: PoseSpec) => Pose): ClipSpec | null {
+  switch (style) {
+    case 'knight':
+      // rising backhand: sword low across the body, sweep up and out, overshoot, settle
+      return {
+        name: 'Attack2',
+        duration: 0.74,
+        loop: false,
+        impact: 0.4,
+        pose: keys([
+          [0, st()],
+          [0.2, st({ armR: { down: 1.35, fwd: 1.05, elbow: 1.25, twist: -0.9, wrist: -0.4 }, spine: [0.18, 0.5, 0], chest: [0.08, 0.3, 0], head: [-0.1, -0.3, 0], legR: { lift: 0.25, knee: 0.35 }, hip: [0, -0.04, -0.02] }), easeOut],
+          [0.26, st({ armR: { down: 1.4, fwd: 1.1, elbow: 1.3, twist: -0.95, wrist: -0.45 }, spine: [0.2, 0.55, 0], chest: [0.09, 0.32, 0], head: [-0.1, -0.32, 0], legR: { lift: 0.27, knee: 0.37 }, hip: [0, -0.045, -0.025] })],
+          [0.32, st({ armR: { down: 0.35, fwd: 1.3, elbow: 0.12, twist: 0.55, wrist: 0.3 }, spine: [0.05, -0.45, 0], chest: [0, -0.28, 0], head: [-0.05, 0.3, 0], legL: { lift: 0.45, knee: 0.5 }, hip: [0, -0.05, 0.06] }), easeIn],
+          [0.44, st({ armR: { down: -0.25, fwd: 0.95, elbow: 0.25, twist: 0.8, wrist: 0.4 }, spine: [-0.08, -0.6, 0], chest: [-0.04, -0.34, 0], head: [-0.02, 0.36, 0], legL: { lift: 0.45, knee: 0.5 }, hip: [0, -0.045, 0.07] }), easeOut],
+          [0.58, st({ armR: { down: 0.5, fwd: 0.8, elbow: 0.5, twist: 0.4 }, spine: [0, -0.3, 0], legL: { lift: 0.3, knee: 0.35 }, hip: [0, -0.02, 0.03] })],
+          [0.74, st()],
+        ]),
+      };
+    case 'assassin':
+      // twin stab: both blades pulled to the hips, then driven forward together
+      return {
+        name: 'Attack2',
+        duration: 0.58,
+        loop: false,
+        impact: 0.45,
+        pose: keys([
+          [0, st()],
+          [0.16, st({ armL: { down: 1.2, fwd: -0.45, elbow: 1.7, twist: 0.3 }, armR: { down: 1.2, fwd: -0.45, elbow: 1.7, twist: -0.3 }, spine: [0.05, 0, 0], chest: [-0.1, 0, 0], legL: { lift: 0.55, knee: 0.95 }, legR: { lift: -0.1, knee: 0.8 }, hip: [0, -0.1, -0.05] }), easeOut],
+          [0.22, st({ armL: { down: 1.22, fwd: -0.5, elbow: 1.75, twist: 0.32 }, armR: { down: 1.22, fwd: -0.5, elbow: 1.75, twist: -0.32 }, spine: [0.06, 0, 0], chest: [-0.11, 0, 0], legL: { lift: 0.56, knee: 0.98 }, legR: { lift: -0.1, knee: 0.82 }, hip: [0, -0.11, -0.055] })],
+          [0.27, st({ armL: { down: 1.3, fwd: 1.5, elbow: 0.05, twist: 0.1, wrist: 0.4 }, armR: { down: 1.3, fwd: 1.5, elbow: 0.05, twist: -0.1, wrist: 0.4 }, spine: [0.5, 0, 0], chest: [0.12, 0, 0], head: [-0.4, 0, 0], legL: { lift: 0.85, knee: 0.7 }, legR: { lift: -0.45, knee: 0.25 }, hip: [0, -0.12, 0.1] }), easeIn],
+          [0.36, st({ armL: { down: 1.25, fwd: 1.35, elbow: 0.2, twist: 0.1, wrist: 0.4 }, armR: { down: 1.25, fwd: 1.35, elbow: 0.2, twist: -0.1, wrist: 0.4 }, spine: [0.45, 0, 0], chest: [0.1, 0, 0], head: [-0.36, 0, 0], legL: { lift: 0.82, knee: 0.72 }, legR: { lift: -0.42, knee: 0.27 }, hip: [0, -0.11, 0.09] }), easeOut],
+          [0.58, st()],
+        ]),
+      };
+    case 'mage':
+      // staff jab: step in and thrust the caged lantern at the target
+      return {
+        name: 'Attack2',
+        duration: 0.66,
+        loop: false,
+        impact: 0.45,
+        pose: keys([
+          [0, st()],
+          [0.2, st({ armR: { down: 1.0, fwd: -0.2, elbow: 1.3, twist: 0.2 }, spine: [-0.1, -0.3, 0], chest: [0, -0.15, 0], hip: [0, -0.01, -0.03] }), easeOut],
+          [0.25, st({ armR: { down: 1.02, fwd: -0.25, elbow: 1.35, twist: 0.2 }, spine: [-0.12, -0.33, 0], chest: [0, -0.16, 0], hip: [0, -0.012, -0.035] })],
+          [0.3, st({ armR: { down: 0.85, fwd: 1.35, elbow: 0.15, twist: 0, wrist: 0.2 }, spine: [0.25, 0.28, 0], chest: [0.08, 0.12, 0], legR: { lift: 0.4, knee: 0.4 }, hip: [0, -0.04, 0.06] }), easeIn],
+          [0.4, st({ armR: { down: 0.95, fwd: 1.2, elbow: 0.3, twist: 0 }, spine: [0.2, 0.25, 0], chest: [0.06, 0.1, 0], legR: { lift: 0.38, knee: 0.42 }, hip: [0, -0.035, 0.05] }), easeOut],
+          [0.66, st()],
+        ]),
+      };
+    case 'druid':
+      // backhand flick: staff swept from across the body outward
+      return {
+        name: 'Attack2',
+        duration: 0.66,
+        loop: false,
+        impact: 0.44,
+        pose: keys([
+          [0, st()],
+          [0.2, st({ armR: { down: 1.15, fwd: 1.1, elbow: 1.35, twist: -0.8 }, spine: [0.08, 0.36, 0], chest: [0, 0.2, 0], head: [0, -0.2, 0], hip: [0, -0.015, -0.02] }), easeOut],
+          [0.25, st({ armR: { down: 1.18, fwd: 1.15, elbow: 1.4, twist: -0.85 }, spine: [0.09, 0.4, 0], chest: [0, 0.22, 0], head: [0, -0.22, 0], hip: [0, -0.02, -0.025] })],
+          [0.3, st({ armR: { down: 0.55, fwd: 0.95, elbow: 0.1, twist: 0.55 }, spine: [0.12, -0.32, 0], chest: [0.04, -0.18, 0], head: [0, 0.2, 0], legL: { lift: 0.3, knee: 0.3 }, hip: [0, -0.03, 0.04] }), easeIn],
+          [0.4, st({ armR: { down: 0.4, fwd: 0.7, elbow: 0.2, twist: 0.7 }, spine: [0.08, -0.4, 0], chest: [0.02, -0.2, 0], head: [0, 0.24, 0], legL: { lift: 0.3, knee: 0.32 }, hip: [0, -0.025, 0.035] }), easeOut],
+          [0.66, st()],
+        ]),
+      };
+    default:
+      return null;
+  }
+}
 
 /** Attack / Cast / Special per fighting style. */
 function styleClips(style: AnimStyle, st: (o?: PoseSpec) => Pose): ClipSpec[] {

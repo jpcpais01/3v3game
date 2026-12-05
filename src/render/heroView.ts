@@ -364,7 +364,8 @@ export class HeroView {
    * Play a one-shot clip so its impact frame lands `impactIn` seconds from now
    * (keeps animation in sync with the simulation's hit timing).
    */
-  playOnce(name: 'Attack' | 'Cast' | 'Special' | 'Death' | 'Hit', impactIn?: number, total?: number) {
+  playOnce(name: 'Attack' | 'Attack2' | 'Cast' | 'Special' | 'Death' | 'Hit', impactIn?: number, total?: number) {
+    if (name === 'Attack2' && !this.actions.has('Attack2')) name = 'Attack';
     const a = this.actions.get(name);
     if (!a) return;
     const clip = a.getClip();
@@ -375,7 +376,7 @@ export class HeroView {
     a.reset().setEffectiveTimeScale(scale).setEffectiveWeight(0).play();
     const dur = clip.duration / scale;
     // snap into fast strikes, ease into big casts; the clips end on the stance so the fade-out is soft
-    this.one = { a, t0: this.time, end: name === 'Death' ? Infinity : this.time + dur, fadeIn: name === 'Attack' ? 0.05 : 0.09, fadeOut: Math.min(0.22, dur * 0.3), name };
+    this.one = { a, t0: this.time, end: name === 'Death' ? Infinity : this.time + dur, fadeIn: name === 'Attack' || name === 'Attack2' ? 0.05 : 0.09, fadeOut: Math.min(0.22, dur * 0.3), name };
     this.oneShotUntil = name === 'Death' ? Infinity : this.time + dur;
   }
 
@@ -408,6 +409,14 @@ export class HeroView {
     this.hitRotVel.y += side * 7 * s;
     this.kbVel.x += px * 1.6 * s;
     this.kbVel.y += pz * 1.6 * s;
+  }
+
+  private lungeAt = -1;
+  private lungePow = 0;
+  /** Melee step-in: the body surges toward its facing just before the blow lands. */
+  lunge(power: number, inSec: number) {
+    this.lungeAt = this.time + Math.max(0, inSec);
+    this.lungePow = power;
   }
 
   /** colour flash only (heals, power-ups) */
@@ -535,6 +544,11 @@ export class HeroView {
     spring2(this.lean, this.leanVel, leanGoalX, leanGoalY, 10, 0.75, dt);
     // ── hit flinch (bouncy) and knockback (damped)
     spring2(this.hitRot, this.hitRotVel, 0, 0, 16, 0.32, dt);
+    if (this.lungeAt >= 0 && this.time >= this.lungeAt) {
+      this.lungeAt = -1;
+      this.kbVel.x += Math.sin(this.yaw) * this.lungePow;
+      this.kbVel.y += Math.cos(this.yaw) * this.lungePow;
+    }
     spring2(this.kb, this.kbVel, 0, 0, 11, 0.8, dt);
     const fl = this.hitRot;
     const sp = this.bones['spine'];
