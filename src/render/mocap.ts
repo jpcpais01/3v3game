@@ -99,6 +99,8 @@ const STYLE_MOCAP: Record<AnimStyle, Partial<Record<string, Use>>> = {
     Idle: { src: 'Idle_Loop', keep: ARM_R, stand: 0.8 },
     Run: { src: 'Jog', stand: 0.2, bend: 0.45 },
     Attack: { src: 'OverhandThrow', from: 0.15, impact: 0.26, mirror: true, keep: ARM_R, torso: 0.45, stand: 0.5 },
+    // victory: a fist pump with the free hand, the staff held steady
+    Victory: { src: 'Yes', mirror: true, keep: ARM_R, stand: 0.75 },
     Attack2: { src: 'Spell_Shoot', impact: 0.3, rate: 0.8, mirror: true, keep: ARM_R, stand: 0.8 },
     Cast: { src: 'Spell_Shoot', impact: 0.3, rate: 0.7, mirror: true, keep: ARM_R, stand: 0.8 },
     Hit: { src: 'Hit_Head', rate: 0.8, stand: 0.6 },
@@ -124,6 +126,7 @@ const STYLE_MOCAP: Record<AnimStyle, Partial<Record<string, Use>>> = {
   archer: {
     Idle: { src: 'Idle_Loop', keep: ARM_L, stand: 0.8 },
     Run: { src: 'Jog', keep: ARM_L, stand: 0.2, bend: 0.45 },
+    Victory: { src: 'Yes', keep: ARM_L, stand: 0.75 },
     Hit: { src: 'Hit_Head', rate: 0.8, keep: ARM_L, stand: 0.6 },
     Hit2: { src: 'Hit_Chest', rate: 0.8, keep: ARM_L, stand: 0.6 },
     Death: { src: 'Death', stand: 0, bend: 1, drop: 1, head: 1 },
@@ -133,6 +136,8 @@ const STYLE_MOCAP: Record<AnimStyle, Partial<Record<string, Use>>> = {
     Idle: { src: 'Idle_Loop', stand: 0.8 },
     Run: { src: 'Jog', stand: 0.2, bend: 0.45 },
     Attack: { src: 'OverhandThrow', from: 0.15, impact: 0.26, torso: 0.55, stand: 0.5 },
+    // the sprite does a little happy dance
+    Victory: { src: 'Dance', stand: 0.6 },
     Cast: { src: 'PlantSeed', from: 0.5, to: 2.2, impact: 0.45, stand: 0.3 },
     Hit: { src: 'Hit_Chest', rate: 0.8, stand: 0.6 },
     Hit2: { src: 'Hit_Head', rate: 0.8, stand: 0.6, mirror: true },
