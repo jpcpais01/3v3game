@@ -408,10 +408,10 @@ function stance(style: AnimStyle): PoseSpec {
       };
     case 'druid':
       return {
-        armL: { down: 1.25, fwd: 0.2, elbow: 0.55, twist: -0.35, wrist: -0.3 },
+        armL: { down: 1.3, fwd: 0.18, elbow: 0.4, twist: 0.1, wrist: 0.05 },
         armR: { down: 1.2, fwd: 0.25, elbow: 1.0 },
-        legL: { lift: 0.1, spread: 0.08, knee: 0.08 },
-        legR: { lift: -0.06, spread: 0.07, knee: 0.05 },
+        legL: { lift: 0.12, spread: 0.14, knee: 0.1 },
+        legR: { lift: -0.05, spread: 0.13, knee: 0.04 },
         spine: [0.0, 0, 0],
         head: [0.02, 0.05, 0.05],
         hip: [0, 0.0, 0],
