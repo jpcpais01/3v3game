@@ -410,6 +410,14 @@ export class HeroView {
     this.kbVel.y += pz * 1.6 * s;
   }
 
+  private lungeAt = -1;
+  private lungePow = 0;
+  /** Melee step-in: the body surges toward its facing just before the blow lands. */
+  lunge(power: number, inSec: number) {
+    this.lungeAt = this.time + Math.max(0, inSec);
+    this.lungePow = power;
+  }
+
   /** colour flash only (heals, power-ups) */
   tint(strength: number, color: THREE.Color) {
     this.flash.copy(color).multiplyScalar(strength);
@@ -535,6 +543,11 @@ export class HeroView {
     spring2(this.lean, this.leanVel, leanGoalX, leanGoalY, 10, 0.75, dt);
     // ── hit flinch (bouncy) and knockback (damped)
     spring2(this.hitRot, this.hitRotVel, 0, 0, 16, 0.32, dt);
+    if (this.lungeAt >= 0 && this.time >= this.lungeAt) {
+      this.lungeAt = -1;
+      this.kbVel.x += Math.sin(this.yaw) * this.lungePow;
+      this.kbVel.y += Math.cos(this.yaw) * this.lungePow;
+    }
     spring2(this.kb, this.kbVel, 0, 0, 11, 0.8, dt);
     const fl = this.hitRot;
     const sp = this.bones['spine'];

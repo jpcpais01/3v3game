@@ -384,6 +384,7 @@ export class BattleView {
         if (melee) {
           const yaw = Math.atan2(u.fx, u.fz);
           const delay = Math.max(0.05, e.dur - 0.12);
+          v.lunge(u.def.id === 'torvak' ? 24 : 30, delay - 0.07); // ≈0.12–0.15m surge
           const id = u.def.id;
           this.vfx.follow(delay + 0.01, (_d, t) => {
             if (t < delay) return;
