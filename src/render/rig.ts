@@ -579,6 +579,7 @@ export function buildClipSpecs(style: AnimStyle): ClipSpec[] {
   clips.push(...styleClips(style, st));
   const alt = altAttack(style, st);
   if (alt) clips.push(alt);
+  clips.push(flourish(style, st));
   // weapon hands stay closed around their weapon in every clip
   const g = GRIP[style];
   return clips.map((c) => ({
@@ -648,6 +649,67 @@ const GRIP: Record<AnimStyle, { L: [number, number] | null; R: [number, number] 
 };
 
 /** A second basic attack per style, alternated with the first so strings of hits don't repeat. */
+/** Idle show-off for the menu line-up and the planning board: in-character, weapon-led, ends on the stance. */
+function flourish(style: AnimStyle, st: (o?: PoseSpec) => Pose): ClipSpec {
+  const clip = (duration: number, frames: [number, Pose, Ease?][]): ClipSpec => ({ name: 'Flourish', duration, loop: false, impact: 0.5, pose: keys(frames) });
+  switch (style) {
+    case 'knight':
+      // blade salute: sword up before the face, hold, sweep down and out, shield knock
+      return clip(2.0, [
+        [0, st()],
+        [0.35, st({ armR: { down: 0.55, fwd: 1.55, elbow: 2.15, twist: -0.3, wrist: 0.1 }, spine: [-0.06, 0, 0], head: [0.05, 0, 0], legL: { lift: 0.05, spread: 0.12, knee: 0.05 }, legR: { lift: -0.05, spread: 0.12, knee: 0.05 }, hip: [0, 0.0, 0] }), smooth],
+        [0.95, st({ armR: { down: 0.6, fwd: 1.55, elbow: 2.2, twist: -0.3, wrist: 0.1 }, spine: [-0.08, 0, 0], head: [0.08, 0, 0], legL: { lift: 0.05, spread: 0.12, knee: 0.05 }, legR: { lift: -0.05, spread: 0.12, knee: 0.05 }, hip: [0, 0.005, 0] })],
+        [1.2, st({ armR: { down: 1.35, fwd: 0.55, elbow: 0.15, twist: 0.4, wrist: -0.2 }, spine: [0.12, -0.15, 0], head: [-0.05, 0.1, 0], hip: [0, -0.05, 0] }), easeIn],
+        [1.45, st({ armL: { down: 0.95, fwd: 0.95, elbow: 1.2, twist: -0.25 }, armR: { down: 1.3, fwd: 0.5, elbow: 0.25, twist: 0.3 }, spine: [0.14, 0.05, 0], hip: [0, -0.055, 0] }), easeOut],
+        [2.0, st()],
+      ]);
+    case 'mage':
+      // flame toss: palm up, lift the flame high over her head, watch it, catch it and close the hand
+      return clip(2.2, [
+        [0, st()],
+        [0.35, st({ armL: { down: 1.0, fwd: 1.3, elbow: 1.2, twist: 0.6, wrist: -0.6 }, head: [0.25, 0.3, 0], spine: [0.05, 0.12, 0], hip: [0, -0.04, 0] }), smooth],
+        [0.6, st({ armL: { down: 1.45, fwd: 2.6, elbow: 0.4, twist: 0.5, wrist: -0.8 }, head: [-0.45, 0.15, 0], neck: [-0.15, 0, 0], spine: [-0.18, 0.1, -0.08], hip: [0, 0.015, 0] }), easeOut],
+        [1.2, st({ armL: { down: 1.45, fwd: 2.5, elbow: 0.5, twist: 0.5, wrist: -0.8 }, head: [-0.5, 0.15, 0], neck: [-0.15, 0, 0], spine: [-0.2, 0.12, -0.1], hip: [0, 0.01, 0] }), smooth],
+        [1.5, st({ armL: { down: 1.0, fwd: 1.25, elbow: 1.3, twist: 0.3, wrist: -0.3, grip: 1.4 }, head: [0.2, 0.2, 0], spine: [0.08, 0.1, 0], hip: [0, -0.045, 0] }), easeIn],
+        [2.2, st()],
+      ]);
+    case 'assassin':
+      // dagger twirl in the right hand, glance over the shoulder, back to the crouch
+      return clip(1.8, [
+        [0, st()],
+        [0.25, st({ armR: { down: 0.45, fwd: 1.5, elbow: 1.2, twist: -0.3, wrist: 0.3, wristTwist: 0 }, head: [0.15, 0.25, 0], spine: [0.15, 0.25, 0], hip: [0, -0.04, 0] }), easeOut],
+        [0.45, st({ armR: { down: 0.4, fwd: 1.55, elbow: 1.15, twist: -0.3, wrist: 0.3, wristTwist: 3.1 }, head: [0.15, 0.25, 0], spine: [0.15, 0.25, 0], hip: [0, -0.04, 0] })],
+        [0.65, st({ armR: { down: 0.4, fwd: 1.55, elbow: 1.15, twist: -0.3, wrist: 0.3, wristTwist: 6.2 }, head: [0.15, 0.25, 0], spine: [0.15, 0.25, 0], hip: [0, -0.04, 0] })],
+        [0.8, st({ armR: { down: 0.9, fwd: 1.2, elbow: 1.5, twist: -0.3, wrist: 0.3, wristTwist: 6.28 }, head: [-0.1, -0.7, 0], neck: [0, -0.3, 0], spine: [0.28, -0.25, 0] }), easeOut],
+        [1.3, st({ armR: { down: 0.9, fwd: 0.9, elbow: 1.4, twist: -0.3, wrist: 0.4, wristTwist: 6.28 }, head: [-0.12, -0.75, 0], neck: [0, -0.3, 0], spine: [0.3, -0.28, 0] })],
+        [1.8, st({ armR: { down: 0.9, fwd: 0.3, elbow: 1.3, twist: -0.3, wrist: 0.4, wristTwist: 6.28 } })],
+      ]);
+    case 'archer':
+      // lift the bow, test the string, a confident nod
+      return clip(2.0, [
+        [0, st()],
+        [0.4, st({ armL: { down: 0.55, fwd: 1.35, elbow: 0.35, twist: 0.1 }, armR: { down: 0.85, fwd: 1.25, elbow: 1.55 }, head: [0.25, 0.1, 0], spine: [0.02, 0.1, 0] }), smooth],
+        [0.62, st({ armL: { down: 0.55, fwd: 1.35, elbow: 0.35, twist: 0.1 }, armR: { down: 0.8, fwd: 1.0, elbow: 2.0, twist: 0.2 }, head: [0.25, 0.12, 0], spine: [0.0, 0.14, 0] }), easeOut],
+        [0.7, st({ armL: { down: 0.58, fwd: 1.33, elbow: 0.37, twist: 0.1 }, armR: { down: 0.85, fwd: 1.3, elbow: 1.45 }, head: [0.22, 0.1, 0], spine: [0.02, 0.1, 0] }), easeIn],
+        [1.15, st({ armL: { down: 1.05, fwd: 0.55, elbow: 0.45, twist: 0.2 }, armR: { down: 1.3, fwd: 0.15, elbow: 0.4 }, head: [0.25, -0.1, 0], spine: [0.05, 0.15, 0] }), smooth],
+        [1.35, st({ head: [-0.08, -0.1, 0] }), smooth],
+        [2.0, st()],
+      ]);
+    case 'druid':
+    default:
+      // twirl the staff overhead and plant it with a little hop
+      return clip(2.0, [
+        [0, st()],
+        [0.3, st({ armR: { down: 0.4, fwd: 1.4, elbow: 0.9, twist: 0.4 }, head: [-0.2, 0, 0], spine: [-0.08, 0.1, 0] }), easeOut],
+        [0.55, st({ armR: { down: -0.6, fwd: 0.5, elbow: 0.6, twist: 1.2, wristTwist: 2.4 }, head: [-0.4, 0.1, 0], spine: [-0.15, 0.2, 0], hip: [0, 0.02, 0] })],
+        [0.8, st({ armR: { down: -0.8, fwd: 0.3, elbow: 0.5, twist: 2.0, wristTwist: 4.8 }, head: [-0.35, -0.1, 0], spine: [-0.15, -0.1, 0], hip: [0, 0.03, 0] })],
+        [1.05, st({ armR: { down: 0.9, fwd: 0.6, elbow: 0.9, twist: 0.2, wristTwist: 6.28 }, legL: { lift: 0.35, knee: 0.7, spread: 0.1 }, legR: { lift: 0.3, knee: 0.6, spread: 0.1 }, spine: [0.15, 0, 0], hip: [0, 0.06, 0] }), easeIn],
+        [1.2, st({ armR: { down: 1.2, fwd: 0.3, elbow: 1.0, wristTwist: 6.28 }, legL: { lift: 0.2, knee: 0.4, spread: 0.12 }, legR: { lift: 0.1, knee: 0.35, spread: 0.12 }, spine: [0.18, 0, 0], hip: [0, -0.05, 0] }), easeOut],
+        [2.0, st({ armR: { down: 1.2, fwd: 0.25, elbow: 1.0, wristTwist: 6.28 } })],
+      ]);
+  }
+}
+
 function altAttack(style: AnimStyle, st: (o?: PoseSpec) => Pose): ClipSpec | null {
   switch (style) {
     case 'knight':

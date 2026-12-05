@@ -368,7 +368,7 @@ export class HeroView {
    * Play a one-shot clip so its impact frame lands `impactIn` seconds from now
    * (keeps animation in sync with the simulation's hit timing).
    */
-  playOnce(name: 'Attack' | 'Attack2' | 'Cast' | 'Special' | 'Death' | 'Hit', impactIn?: number, total?: number) {
+  playOnce(name: 'Attack' | 'Attack2' | 'Cast' | 'Special' | 'Death' | 'Hit' | 'Flourish', impactIn?: number, total?: number) {
     if (name === 'Attack2' && !this.actions.has('Attack2')) name = 'Attack';
     const a = this.actions.get(name);
     if (!a) return;

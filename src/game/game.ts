@@ -158,7 +158,7 @@ export class Game {
       if (this.flourishT <= 0) {
         this.flourishT = 2.8 + Math.random() * 2.5;
         const v = this.showcase[Math.floor(Math.random() * this.showcase.length)];
-        if (!v.acting) v.playOnce(Math.random() < 0.5 ? 'Attack' : 'Cast');
+        if (!v.acting) v.playOnce(Math.random() < 0.6 ? 'Flourish' : Math.random() < 0.5 ? 'Attack' : 'Cast');
       }
     }
     this.vfx.update(dt);
