@@ -177,6 +177,28 @@ export async function devtest() {
       v.update(dt);
       return;
     }
+    // scripted sequence: __labSeq = [{ t, once?, impact?, loop?, run? (speed, straight line), face? }]
+    const seq = (window as any).__labSeq as { t: number; once?: string; impact?: number; loop?: string; run?: number; face?: number }[] | undefined;
+    if ((window as any).__labMode === 'seq' && seq) {
+      let loop = 'Idle', run = 0;
+      for (const [i, e] of seq.entries()) {
+        if (t < e.t) break;
+        if (e.loop) loop = e.loop;
+        if (e.run !== undefined) run = e.run;
+        if (e.face !== undefined) v.faceAngle(e.face);
+        if (e.once) once('q' + i, e.t, () => v.playOnce(e.once as any, e.impact));
+      }
+      if (run > 0) {
+        v.group.position.z += run * dt;
+        v.faceAngle(0);
+      }
+      v.combat = true;
+      v.playLoop(loop as any);
+      v.update(dt);
+      const p = v.group.position;
+      engine.target.set(p.x, v.height * 0.48, p.z);
+      return;
+    }
     if ((window as any).__labMode === 'flourish') {
       v.playLoop('Idle');
       once('f', 0.3, () => v.playOnce('Flourish'));

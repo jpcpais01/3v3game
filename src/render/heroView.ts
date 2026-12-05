@@ -7,6 +7,7 @@ import { loadGLB, type Manifest, type WeaponManifest } from './assets';
 import { makeHeroFx, patchHeroMaterial, type HeroFx } from './heroMaterial';
 import { HERO_HEIGHT, HERO_STYLE, proceduralHero } from './procedural';
 import { applyMocap, loadMocap } from './mocap';
+import { applyKeyed, loadKeyed } from './keyed';
 import { bakeClip, boneRestPositions, buildClipSpecs, buildSkeleton, knuckle, type BoneName, type Landmarks } from './rig';
 import { G } from './shared';
 import { TEAM_COLORS } from './arena';
@@ -30,7 +31,7 @@ const templates = new Map<HeroId, Template>();
 
 /** Prepares all 5 heroes: loads + auto-rigs any GLB in the manifest, else builds the stand-in. */
 export async function prepareHeroes(renderer: THREE.WebGLRenderer, manifest: Manifest) {
-  await loadMocap();
+  await Promise.all([loadMocap(), loadKeyed()]);
   await Promise.all(
     HERO_IDS.map(async (id) => {
       const m = manifest.heroes[id];
@@ -44,7 +45,7 @@ export async function prepareHeroes(renderer: THREE.WebGLRenderer, manifest: Man
             attachWeapon(rig, stance, ws, w);
           }
           const rest = boneRestPositions(rig.L);
-          const clips = applyMocap(HERO_STYLE[id], buildClipSpecs(HERO_STYLE[id]).map((s) => bakeClip(s, rest, 1)), rest);
+          const clips = applyKeyed(id, applyMocap(HERO_STYLE[id], buildClipSpecs(HERO_STYLE[id]).map((s) => bakeClip(s, rest, 1)), rest), rest);
           templates.set(id, { kind: 'glb', L: rig.L, clips, glb: rig.group, height: m.height });
           return;
         } catch (e) {
@@ -53,7 +54,7 @@ export async function prepareHeroes(renderer: THREE.WebGLRenderer, manifest: Man
       }
       const p = proceduralHero(id);
       const rest = boneRestPositions(p.L);
-      const clips = applyMocap(HERO_STYLE[id], buildClipSpecs(HERO_STYLE[id]).map((s) => bakeClip(s, rest, 1)), rest);
+      const clips = applyKeyed(id, applyMocap(HERO_STYLE[id], buildClipSpecs(HERO_STYLE[id]).map((s) => bakeClip(s, rest, 1)), rest), rest);
       templates.set(id, { kind: 'procedural', L: p.L, clips, geo: p.geo });
     }),
   );
@@ -380,7 +381,7 @@ export class HeroView {
     // a step covers hip·(sin(flex) + sin(extension)); two steps per cycle
     const runClip = t.clips.find((c) => c.name === 'Run');
     // mocap jog ≈ 3.3 hip-heights/s and sprint ≈ 5.5 at their native rate (stride of a real runner)
-    this.runRef = runClip?.userData.mocap ? hipH * (runClip.duration < 0.8 ? 5.5 : 3.3) : (2 * hipH * (Math.sin(1.05) + Math.sin(0.62))) / RUN_CYCLE;
+    this.runRef = runClip?.userData.speed ? hipH * (runClip.userData.speed as number) : runClip?.userData.mocap ? hipH * (runClip.duration < 0.8 ? 5.5 : 3.3) : (2 * hipH * (Math.sin(1.05) + Math.sin(0.62))) / RUN_CYCLE;
     this.yaw = this.yawGoal = team === 1 ? Math.PI : 0;
     this.model.rotation.y = this.yaw;
     // team ring
