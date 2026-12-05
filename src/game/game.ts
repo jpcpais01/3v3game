@@ -3,6 +3,7 @@
  * First to 3 round wins. Online rounds use deterministic seeds derived from
  * the room code, so both phones simulate the identical battle.
  */
+import { buzz, hapticsOn, setHaptics } from '../ui/haptics';
 import * as THREE from 'three';
 import { Engine } from '../render/engine';
 import { Arena } from '../render/arena';
@@ -298,6 +299,7 @@ export class Game {
           <div class="note">Picked automatically for your device. Resolution also adapts on the fly to keep the game smooth.</div>
         </div>
         <div class="toggle-row"><span>${ICON.sound}Sound</span><button class="switch ${sfx.muted ? '' : 'on'}" data-k="sound" aria-label="Sound"></button></div>
+        <div class="toggle-row"><span>${ICON.bolt}Vibration</span><button class="switch ${hapticsOn() ? 'on' : ''}" data-k="haptics" aria-label="Vibration"></button></div>
         <div class="toggle-row" style="margin-bottom:18px"><span>${ICON.bolt}Show FPS</span><button class="switch ${this.fpsEl ? 'on' : ''}" data-k="fps" aria-label="Show FPS"></button></div>
         <button class="btn wide" data-a="back">${SHEEN}Done</button>
       </div>`;
@@ -315,6 +317,10 @@ export class Game {
         sw.classList.toggle('on', on);
         if (sw.dataset.k === 'sound') sfx.setMuted(!on);
         if (sw.dataset.k === 'fps') this.toggleFps(on);
+        if (sw.dataset.k === 'haptics') {
+          setHaptics(on);
+          buzz(15);
+        }
         sfx.play('click');
       }
     });
@@ -577,6 +583,11 @@ export class Game {
     hint.className = 'hint passthrough';
     hint.textContent = m.round === 1 ? 'Tap or drag 3 heroes onto your side' : 'Adjust your line-up, then fight!';
     this.layer.appendChild(hint);
+    const intro = document.createElement('div');
+    intro.className = 'banner round-intro passthrough';
+    intro.innerHTML = `<div><div class="eyebrow">${m.round === 1 ? 'First to 3 wins' : `${esc(m.myName)} ${m.score[0]} – ${m.score[1]} ${esc(m.oppName)}`}</div><div class="ri-title">Round ${m.round}</div><div class="ornament"><i></i></div></div>`;
+    this.hud.appendChild(intro);
+    setTimeout(() => intro.remove(), 1900);
     const tray = document.createElement('div');
     tray.className = 'tray';
     tray.innerHTML = `<div class="cards">${HERO_IDS.map((id) => this.cardHTML(id)).join('')}</div>
@@ -768,6 +779,7 @@ export class Game {
       this.hud.appendChild(f);
       setTimeout(() => f.remove(), 950);
       sfx.play('fight');
+      buzz(35);
       this.engine.shake(0.15);
       this.battle.start();
     }, 1500);

@@ -2,6 +2,7 @@
  * Plays a deterministic Battle in real time and turns its events into
  * animation, VFX, sound and floating text.
  */
+import { buzz } from '../ui/haptics';
 import * as THREE from 'three';
 import { Battle, DT, type Unit } from '../sim/battle';
 import type { HeroId, Placement, SimEvent, Team } from '../sim/types';
@@ -405,6 +406,7 @@ export class BattleView {
         if (e.amt > 220) this.engine.shake(Math.min(0.35, e.amt / 1200));
         if (e.crit) {
           sfx.play('crit');
+          buzz(18);
           this.vfx.impact(this.chest(e.dst), '#ffd36a', 1.1);
         } else sfx.play(e.type === 'magic' ? 'hitMagic' : 'hit', 0.6);
         if (e.shielded > 0) dst.shield?.pulse();
@@ -510,6 +512,7 @@ export class BattleView {
     setTimeout(() => (this.engine.timeScale = 1), 260);
     this.engine.flash(0.25);
     sfx.play('special');
+    buzz([0, 30, 40, 30]);
   }
 
   private fx(e: Extract<SimEvent, { k: 'fx' }>) {

@@ -397,7 +397,7 @@ function stance(style: AnimStyle): PoseSpec {
     case 'archer':
       return {
         armL: { down: 1.15, fwd: 0.35, elbow: 0.45, twist: 0.2 }, // bow held low
-        armR: { down: 1.2, fwd: 0.15, elbow: 0.5 },
+        armR: { down: 1.38, fwd: 0.12, elbow: 0.45 },
         legL: { lift: 0.12, spread: 0.1, knee: 0.15 },
         legR: { lift: -0.08, spread: 0.08, knee: 0.1 },
         spine: [0.04, 0.2, 0],

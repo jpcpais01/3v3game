@@ -416,6 +416,17 @@ export class HeroView {
     this.flashGoal = 1;
   }
 
+  /** Drop-in when placed on the board: falls, lands with a squash. */
+  land(height = 0.9) {
+    this.lift = height;
+    this.dropVel = 0;
+    this.dropping = true;
+  }
+  private dropVel = 0;
+  private dropping = false;
+  private squash = 0;
+  private squashVel = 0;
+
   /** Hit-stop: briefly freezes the animation (impact weight). */
   hitStop(dur: number, shake = 0) {
     this.freeze = Math.max(this.freeze, dur);
@@ -543,6 +554,19 @@ export class HeroView {
       jx = (Math.random() - 0.5) * this.freezeAmp;
       jz = (Math.random() - 0.5) * this.freezeAmp;
     }
+    if (this.dropping) {
+      this.dropVel -= 38 * dt;
+      this.lift += this.dropVel * dt;
+      if (this.lift <= 0) {
+        this.lift = 0;
+        this.dropping = false;
+        this.squashVel = -this.dropVel * 0.9;
+      }
+    }
+    this.squashVel += (-this.squash * 380 - this.squashVel * 16) * Math.min(dt, 0.05);
+    this.squash += this.squashVel * Math.min(dt, 0.05);
+    const sq = Math.max(-0.25, Math.min(0.25, this.squash * 0.035));
+    this.model.scale.set(this.height * (1 + sq * 0.6), this.height * (1 - sq), this.height * (1 + sq * 0.6));
     this.model.position.set(this.kb.x * 0.12 + jx, this.lift + this.hover * (0.25 + Math.sin(this.time * 6) * 0.05), this.kb.y * 0.12 + jz);
     // flash decay
     this.flashGoal *= Math.exp(-dt * 14);
