@@ -91,9 +91,9 @@ export class Engine {
     if (q.bloom) {
       this.bloom = new BloomEffect({
         mipmapBlur: true,
-        luminanceThreshold: 0.82,
+        luminanceThreshold: 0.88,
         luminanceSmoothing: 0.25,
-        intensity: 1.15,
+        intensity: 0.9,
         radius: 0.72,
         levels: q.tier === 'low' ? 5 : 7,
       });

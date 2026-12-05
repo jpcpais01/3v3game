@@ -67,7 +67,7 @@ export class BattleView {
   private acc = 0;
   private projs = new Map<number, ProjVis>();
   private simTime = 0;
-  private ended = false;
+  ended = false;
   private tmp = new THREE.Vector3();
   private scr = { x: 0, y: 0, visible: true };
   /** viewer's team: their heroes get blue bars */
@@ -418,7 +418,7 @@ export class BattleView {
         this.engine.toScreen(p, this.scr);
         if (this.scr.visible && e.amt >= 8) this.overhead.text(this.scr.x, this.scr.y - 10, `+${e.amt}`, 'heal', e.amt > 150);
         this.vfx.emit({ pos: this.feet(e.dst), spread: 0.45, spreadY: 0.1, up: 2.2, life: [0.5, 0.9], size: [0.16, 0.03], color: '#c8ffd0', color1: '#3aff7a', frame: FRAME.star, drag: 1 }, 8);
-        this.uv(e.dst).view.tint(0.25, new THREE.Color('#5aff8a'));
+        this.uv(e.dst).view.tint(0.1, new THREE.Color('#5aff8a'));
         break;
       }
       case 'shield': {

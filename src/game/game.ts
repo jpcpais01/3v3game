@@ -144,6 +144,7 @@ export class Game {
     this.ambient.update(dt);
     this.planner?.update(dt);
     this.battle?.update(dt);
+    if (this.battle && this.phase === 'battle') this.followAction(dt);
     for (const v of this.showcase) v.update(dt);
     this.vfx.update(dt);
     if (this.phase === 'plan' && this.timerEl && this.planDeadline) {
@@ -395,6 +396,26 @@ export class Game {
     this.ui.appendChild(wrap);
   }
 
+  private showHelp() {
+    const wrap = document.createElement('div');
+    wrap.className = 'sheet-wrap';
+    const step = (n: number, icon: string, t: string, d: string) => `<div class="howto"><span class="num"><i>${n}</i></span><div><b>${icon}${t}</b><p>${d}</p></div></div>`;
+    wrap.innerHTML = `<div class="sheet help-sheet">
+      <button class="icon-btn close" data-a="close">${ICON.close}</button>
+      <div class="help-head"><div class="eyebrow">How to play</div><h3>Win 3 rounds</h3><div class="ornament"><i></i></div></div>
+      ${step(1, ICON.user, 'Pick 3 heroes', 'Tap a card to place a hero, or drag it onto any glowing tile on your half. Drag heroes around to swap them, or off the board to bench them.')}
+      ${step(2, ICON.Vanguard, 'Position matters', 'Tanks in front soak damage. Archers and mages behind stay safe longer. Assassins leap to the back line, so guard your carries.')}
+      ${step(3, ICON.swords, 'Watch them fight', 'Heroes attack, cast their ability on cooldown and unleash their Special when Surge is full. You can speed the battle up with the 2× button.')}
+      ${step(4, ICON.crown, 'Adapt and win', 'After each round you can change your line-up. The first commander to win 3 rounds takes the match.')}
+      <div style="padding:6px 18px 0"><button class="btn wide" data-a="close">${SHEEN}Got it</button></div>
+    </div>`;
+    wrap.addEventListener('click', (e) => {
+      const t = e.target as HTMLElement;
+      if (t === wrap || t.closest('[data-a="close"]')) wrap.remove();
+    });
+    this.ui.appendChild(wrap);
+  }
+
   private toast(msg: string, ms = 2400) {
     const t = document.createElement('div');
     t.className = 'toast';
@@ -557,6 +578,10 @@ export class Game {
     this.renderPlanHud();
     this.planner.onChange = () => this.updateCards();
     this.updateCards();
+    if (!localStorage.getItem('3v3.seenHelp')) {
+      localStorage.setItem('3v3.seenHelp', '1');
+      setTimeout(() => this.phase === 'plan' && this.showHelp(), 1400);
+    }
   }
 
   private scoreHTML() {
@@ -596,7 +621,7 @@ export class Game {
     top.addEventListener('click', (e) => {
       const a = (e.target as HTMLElement).closest('[data-a]')?.getAttribute('data-a');
       if (a === 'quit') this.showMenu();
-      if (a === 'help') this.toast('Tap or drag heroes onto the board. Drag them off to remove. Tap ⓘ for details.', 4000);
+      if (a === 'help') this.showHelp();
     });
     tray.querySelector('[data-a="fight"]')!.addEventListener('click', () => this.lockIn(false));
     this.bindDrag(tray);
@@ -767,9 +792,10 @@ export class Game {
       },
     });
     this.battle.reveal(m.myTeam === 0 ? 1 : 0);
-    this.arena.setSeamIntensity(1.6);
+    this.arena.setSeamIntensity(0.75);
     this.renderBattleHud(mine, opp);
     this.engine.setShot(47, new THREE.Vector3(0, 0, m.myTeam === 0 ? -0.5 : 0.5));
+    this.camFocus.set(0, 0, 0);
     this.engine.setZoom(0.9);
     setTimeout(() => {
       if (!this.battle) return;
@@ -814,6 +840,31 @@ export class Game {
     vs.innerHTML = `<div class="vs"><div class="team l">${icons(mine)}</div><div class="x">VS</div><div class="team r">${icons(opp)}</div></div>`;
     this.hud.appendChild(vs);
     setTimeout(() => vs.remove(), 2000);
+  }
+
+  /** Broadcast-style camera: drifts toward the fight's centre, pushes in when it tightens and on the winners at the end. */
+  private camFocus = new THREE.Vector3();
+  private followAction(dt: number) {
+    const b = this.battle!;
+    const m = this.match!;
+    const alive = b.units.filter((_, i) => b.battle.units[i].alive);
+    if (!alive.length) return;
+    const winners = b.units.filter((_, i) => b.battle.units[i].alive && b.battle.units[i].team === b.battle.winner);
+    const pool = b.ended && winners.length ? winners : alive;
+    const c = new THREE.Vector3();
+    for (const u of pool) c.add(u.view.group.position);
+    c.divideScalar(pool.length);
+    let spread = 0;
+    for (const u of alive) spread = Math.max(spread, u.view.group.position.distanceTo(c));
+    const base = new THREE.Vector3(0, 0, m.myTeam === 0 ? -0.5 : 0.5);
+    const goal = base.clone().lerp(c.setY(0), b.ended ? 0.75 : 0.32);
+    goal.x = THREE.MathUtils.clamp(goal.x, -1.6, 1.6);
+    goal.z = THREE.MathUtils.clamp(goal.z, -2.2, 2.2);
+    const k = 1 - Math.exp(-dt * 1.2);
+    if (this.camFocus.lengthSq() === 0) this.camFocus.copy(base);
+    this.camFocus.lerp(goal, k);
+    this.engine.targetGoal = this.camFocus;
+    this.engine.setZoom(b.ended ? 0.62 : THREE.MathUtils.clamp(0.72 + spread * 0.05, 0.78, 0.92));
   }
 
   private rosterEl: HTMLDivElement | null = null;

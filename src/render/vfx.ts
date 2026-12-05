@@ -376,7 +376,7 @@ export class VFX {
       update: (dt) => {
         t += dt / dur;
         mat.uniforms.uT.value = 1 - Math.pow(1 - Math.min(1, t), 3);
-        mat.uniforms.uAlpha.value = 1 - Math.max(0, t - 0.6) / 0.4;
+        mat.uniforms.uAlpha.value = 0.6 * (1 - Math.max(0, t - 0.6) / 0.4);
         return t < 1;
       },
       dispose: () => {
@@ -401,7 +401,7 @@ export class VFX {
         t += dt;
         const k = t / dur;
         mat.uniforms.uT.value = Math.min(1, k);
-        mat.uniforms.uAlpha.value = Math.min(1, t * 6) * (1 - Math.max(0, (t - dur) / 0.25));
+        mat.uniforms.uAlpha.value = 0.55 * Math.min(1, t * 6) * (1 - Math.max(0, (t - dur) / 0.25));
         m.rotation.y += dt * 0.4;
         return !h.done && t < dur + 0.25;
       },
@@ -588,7 +588,7 @@ export class VFX {
       update: (dt) => {
         const p = follow();
         m.position.copy(p);
-        mat.uniforms.uAlpha.value += (goal - mat.uniforms.uAlpha.value) * Math.min(1, dt * 8);
+        mat.uniforms.uAlpha.value += (goal * 0.6 - mat.uniforms.uAlpha.value) * Math.min(1, dt * 8);
         m.visible = mat.uniforms.uAlpha.value > 0.01;
         return alive;
       },
@@ -644,7 +644,7 @@ export class VFX {
 
   /** Bright impact: flash + sparks + small ring. */
   impact(pos: THREE.Vector3, color: THREE.ColorRepresentation, scale = 1) {
-    this.emit({ pos, life: [0.1, 0.16], size: [1.1 * scale, 1.6 * scale], color: '#ffffff', color1: color, alpha: [0.9, 0], frame: FRAME.glow }, 1);
+    this.emit({ pos, life: [0.08, 0.13], size: [0.75 * scale, 1.1 * scale], color: '#ffffff', color1: color, alpha: [0.8, 0], frame: FRAME.glow }, 1);
     this.emit({ pos, speed: 5 * scale, life: [0.18, 0.35], size: [0.07 * scale, 0.02], color: '#fff6d0', color1: color, drag: 4, gravity: 6, stretch: 0.09, frame: FRAME.spark }, 10);
     this.emit({ pos, speed: 1.5 * scale, life: [0.25, 0.45], size: [0.35 * scale, 0.6 * scale], color, alpha: [0.6, 0], drag: 3, frame: FRAME.glow }, 4);
   }
