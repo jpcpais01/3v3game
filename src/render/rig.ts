@@ -527,8 +527,8 @@ export function buildClipSpecs(style: AnimStyle): ClipSpec[] {
         armR: { down: 1.35, fwd: 0.1, elbow: 0.25 },
         legL: { spread: 0.08, knee: 0.35, lift: 0.15 },
         legR: { spread: 0.08, knee: 0.35, lift: 0.15 },
-        spine: [0.2 + sin(k) * 0.05, sin(k) * 0.12, cos(k) * 0.1],
-        head: [0.35, sin(k + 1) * 0.3, cos(k) * 0.2],
+        spine: [0.18 + sin(k) * 0.04, sin(k) * 0.06, cos(k) * 0.05],
+        head: [0.3 + sin(k * 0.5) * 0.05, sin(k + 1) * 0.1, cos(k) * 0.06],
         hip: [0, -0.04, 0],
       });
     },
@@ -556,12 +556,6 @@ export function buildClipSpecs(style: AnimStyle): ClipSpec[] {
     duration: 1.6,
     loop: true,
     pose: (t) => {
-      // two triumphant hops per loop: crouch, spring, tuck, land with a squash
-      const ph = ((t / 1.6) * 2) % 1;
-      const sm2 = (x: number) => x * x * (3 - 2 * x);
-      const crouch = ph < 0.22 ? sm2(ph / 0.22) : ph > 0.7 ? 1 - sm2((ph - 0.7) / 0.3) : 0;
-      const air = ph >= 0.22 && ph <= 0.7 ? sin(((ph - 0.22) / 0.48) * Math.PI) : 0;
-      const pump = crouch * 0.7 - air * 0.25;
       if (style === 'knight') {
         // heavy knight: no hopping; blade thrust skyward, shield braced, chest heaving, knees pumping
         const beat = sin((t / 1.6) * Math.PI * 4);
@@ -577,19 +571,21 @@ export function buildClipSpecs(style: AnimStyle): ClipSpec[] {
           hip: [0, -0.05 - pumpK * 0.03, 0],
         });
       }
-      const offUp = { down: 1.05 - air * 0.6, fwd: 0.55, elbow: 1.5 - air * 0.4, twist: 0.3 };
-      // the weapon goes up: bow (left hand) for the archer, right hand for everyone else
-      const raised = { down: 1.5, fwd: 2.75 - pump * 0.5, elbow: 0.15 + crouch * 0.9, twist: -0.2 };
-      const fist = { down: 1.1 - air * 0.5, fwd: 0.7, elbow: 1.7 - air * 0.3, twist: 0.3, grip: 1.5 };
+      // everyone else: weapon held high, pumped twice per loop, the body bouncing on its knees
+      // (feet stay planted: no hopping)
+      const kk = (t / 1.6) * TAU;
+      const pumpV = 0.5 + 0.5 * sin(kk * 2 - 0.6);
+      const raised = { down: 1.5, fwd: 2.55 - pumpV * 0.3, elbow: 0.25 + pumpV * 0.45, twist: -0.2 };
+      const fist = { down: 1.15, fwd: 0.55, elbow: 1.6 + pumpV * 0.15, twist: 0.3, grip: 1.5 };
       return P({
-        armL: style === 'archer' ? raised : offUp,
+        armL: style === 'archer' ? raised : fist,
         armR: style === 'archer' ? fist : raised,
-        legL: { lift: 0.25 + crouch * 0.4 + air * 0.35, knee: 0.3 + crouch * 0.9 + air * 0.7, spread: 0.08, foot: -air * 0.3 },
-        legR: { lift: 0.2 + crouch * 0.4 + air * 0.25, knee: 0.3 + crouch * 0.9 + air * 0.8, spread: 0.08, foot: -air * 0.3 },
-        spine: [-0.1 + crouch * 0.25 - air * 0.12, 0.1, 0],
-        chest: [-0.05 - air * 0.1, 0, 0],
-        head: [-0.2 - air * 0.15, 0, 0],
-        hip: [0, -0.03 - crouch * 0.07 + air * 0.16, 0],
+        legL: { lift: 0.1, knee: 0.14 + pumpV * 0.14, spread: 0.1 },
+        legR: { lift: 0.05, knee: 0.12 + pumpV * 0.14, spread: 0.1 },
+        spine: [-0.06 - pumpV * 0.05, 0.12, 0],
+        chest: [-0.04, 0, 0],
+        head: [-0.18 - pumpV * 0.06, 0, 0],
+        hip: [0, -0.012 - pumpV * 0.02, 0],
       });
     },
   });
@@ -984,77 +980,33 @@ function styleClips(style: AnimStyle, st: (o?: PoseSpec) => Pose): ClipSpec[] {
         },
       ];
     case 'archer': {
-      // archery stance: body turned side-on (left shoulder to the target), bow arm
-      // straight out at the target, string hand anchored at the cheek, head looking down the arrow
-      const AIM = { yaw: -1.3, spine: 0.15, chest: 0.05 };
-      const bowFwd = Math.PI / 2 - (-(AIM.yaw + AIM.spine + AIM.chest)); // arm angle that points at the target
-      const draw = (extra: PoseSpec = {}) =>
-        st({
-          armL: { down: 0.02, fwd: bowFwd, elbow: 0.05, twist: 0, wrist: 0 },
-          armR: { down: 0.05, fwd: 1.45, elbow: 2.35, twist: 0.25 },
-          spine: [0, AIM.spine, 0],
-          chest: [0, AIM.chest, 0],
-          neck: [0, 0.6, 0],
-          head: [0.05, 1.1, 0],
-          legL: { lift: 0.3, spread: 0.22, knee: 0.18 },
-          legR: { lift: -0.2, spread: 0.2, knee: 0.12 },
-          yaw: AIM.yaw,
-          ...extra,
-        });
-      const release = st({
-        armL: { down: 0.02, fwd: bowFwd, elbow: 0.05 },
-        armR: { down: -0.15, fwd: 0.4, elbow: 0.7, twist: 0.4 },
-        spine: [-0.05, AIM.spine, 0],
-        chest: [0, AIM.chest, 0],
-        neck: [0, 0.6, 0],
-        head: [0.05, 1.1, 0],
-        legL: { lift: 0.3, spread: 0.22, knee: 0.18 },
-        legR: { lift: -0.2, spread: 0.2, knee: 0.12 },
-        yaw: AIM.yaw,
-      });
+      // the arms, hands, torso turn and arrow are procedural (render/archery.ts, aimed at the real
+      // target); these clips only carry the legs and the body's settle, draw and recoil
+      const body = (dur: number, impact: number, depth: number, lean: number) => {
+        const i = impact * dur;
+        const set = (k: number, back: number) =>
+          st({
+            legL: { lift: 0.22, spread: 0.2, knee: 0.16 + k * 0.12 },
+            legR: { lift: -0.16, spread: 0.18, knee: 0.1 + k * 0.1 },
+            spine: [0.02 - back, 0.05, 0],
+            chest: [0, 0, 0],
+            hip: [0, -0.012 - k * 0.022, -back * 0.04],
+          });
+        return keys([
+          [0, st()],
+          [i * 0.4, set(0.5 * depth, 0), smooth],
+          [i * 0.97, set(depth, lean * 0.4), smooth],
+          [i + 0.06, set(depth * 0.7, lean), easeOut],
+          [i + (dur - i) * 0.5, set(depth * 0.5, lean * 0.5), smooth],
+          [dur, st(), smooth],
+        ]);
+      };
       return [
-        {
-          name: 'Attack',
-          duration: 0.62,
-          loop: false,
-          impact: 0.45,
-          pose: keys([
-            [0, st()],
-            [0.16, draw({ armR: { down: 0.1, fwd: 1.45, elbow: 1.0 } })],
-            [0.27, draw(), easeOut],
-            [0.3, release, easeOut],
-            [0.62, st()],
-          ]),
-        },
-        {
-          // snap shot: quick half-draw from a low crouch, fired on the step, recoil hop back
-          name: 'Attack2',
-          duration: 0.56,
-          loop: false,
-          impact: 0.38,
-          pose: keys([
-            [0, st()],
-            [0.12, draw({ armR: { down: 0.1, fwd: 1.4, elbow: 1.3 }, spine: [0.12, AIM.spine, 0], legL: { lift: 0.45, spread: 0.24, knee: 0.55 }, legR: { lift: -0.3, spread: 0.22, knee: 0.5 }, hip: [0, -0.07, 0.01] }), easeOut],
-            [0.2, draw({ armR: { down: 0.05, fwd: 1.42, elbow: 2.1, twist: 0.25 }, spine: [0.15, AIM.spine + 0.05, 0], legL: { lift: 0.5, spread: 0.24, knee: 0.6 }, legR: { lift: -0.3, spread: 0.22, knee: 0.55 }, hip: [0, -0.08, 0.02] })],
-            [0.22, st({ armL: { down: 0.02, fwd: bowFwd, elbow: 0.05 }, armR: { down: -0.15, fwd: 0.4, elbow: 0.7, twist: 0.4 }, spine: [0.05, AIM.spine, 0], chest: [0, AIM.chest, 0], neck: [0, 0.6, 0], head: [0.05, 1.1, 0], legL: { lift: 0.4, spread: 0.24, knee: 0.4 }, legR: { lift: -0.25, spread: 0.22, knee: 0.35 }, hip: [0, -0.05, -0.03], yaw: AIM.yaw }), easeOut],
-            [0.34, st({ armL: { down: 0.02, fwd: bowFwd, elbow: 0.05 }, armR: { down: -0.15, fwd: 0.4, elbow: 0.7, twist: 0.4 }, spine: [-0.1, AIM.spine, 0], chest: [0, AIM.chest, 0], neck: [0, 0.6, 0], head: [0.05, 1.1, 0], legL: { lift: 0.4, spread: 0.24, knee: 0.4 }, legR: { lift: -0.25, spread: 0.22, knee: 0.35 }, hip: [0, -0.02, -0.04], yaw: AIM.yaw })],
-            [0.56, st()],
-          ]),
-        },
-        {
-          // Piercing Gale: lean back, long draw
-          name: 'Cast',
-          duration: 0.85,
-          loop: false,
-          impact: 0.6,
-          pose: keys([
-            [0, st()],
-            [0.25, draw({ spine: [-0.2, AIM.spine, 0], legR: { lift: -0.4, knee: 0.4 }, hip: [0, -0.04, -0.03] })],
-            [0.5, draw({ spine: [-0.25, AIM.spine + 0.05, 0], armR: { down: 0.1, fwd: 1.3, elbow: 2.5, twist: 0.3 }, legR: { lift: -0.45, knee: 0.45 }, hip: [0, -0.05, -0.04] })],
-            [0.53, { ...release, hip: [0, -0.04, -0.02] }, easeOut],
-            [0.85, st()],
-          ]),
-        },
+        { name: 'Attack', duration: 1.0, loop: false, impact: 0.6, pose: body(1.0, 0.6, 1, 0.08) },
+        // quick snap shot
+        { name: 'Attack2', duration: 0.8, loop: false, impact: 0.55, pose: body(0.8, 0.55, 0.6, 0.06) },
+        // Piercing Gale: deep stance, long draw, strong recoil
+        { name: 'Cast', duration: 1.25, loop: false, impact: 0.66, pose: body(1.25, 0.66, 1.6, 0.16) },
         {
           // Thunderhead: shoot to the sky
           name: 'Special',

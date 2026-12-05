@@ -17,6 +17,9 @@ import { BattleView } from '../render/battleView';
 import { Overhead } from '../ui/overhead';
 import { Planner } from './planning';
 import { aiLineup, randomLineup } from './ai';
+
+/** Battle camera distance (and height) relative to the fight-following framing João tuned on 2026-12-05. */
+const BATTLE_CAM = 1.7;
 import { Net, newRoomCode, type NetMsg } from './net';
 import { HERO_IDS, HEROES } from '../sim/heroes';
 import { hashString } from '../sim/rng';
@@ -189,8 +192,9 @@ export class Game {
     this.engine.orbit = on;
     if (!on) return;
     this.engine.setYaw(0);
-    this.engine.setShot(10, new THREE.Vector3(0, 1.45, 1.2));
-    this.engine.setZoom(0.62);
+    // framed for Torvak's full height (he towers over the rest) so the title stays clear
+    this.engine.setShot(10, new THREE.Vector3(0, 1.62, 1.2));
+    this.engine.setZoom(0.7);
     // V formation facing the camera, favourite hero in front
     const fav = (localStorage.getItem('3v3.fav') as HeroId) || 'torvak';
     const order = [...HERO_IDS].sort((a, b) => (a === fav ? -1 : b === fav ? 1 : 0));
@@ -893,7 +897,7 @@ export class Game {
     this.renderBattleHud(mine, opp);
     this.engine.setShot(41, new THREE.Vector3(0, 0.35, m.myTeam === 0 ? -0.5 : 0.5));
     this.camFocus.set(0, 0, 0);
-    this.engine.setZoom(0.9);
+    this.engine.setZoom(0.72 * BATTLE_CAM);
     setTimeout(() => {
       if (!this.battle) return;
       const f = document.createElement('div');
@@ -971,7 +975,8 @@ export class Game {
     if (this.camFocus.lengthSq() === 0) this.camFocus.copy(base);
     this.camFocus.lerp(goal, k);
     this.engine.targetGoal = this.camFocus;
-    this.engine.setZoom(b.ended ? 0.62 : THREE.MathUtils.clamp(0.38 + spread * 0.12, 0.58, 0.9) - punch * 0.08);
+    // spread-out fights pull back a little, but never so far that the heroes turn into specks
+    this.engine.setZoom(BATTLE_CAM * (b.ended ? 0.7 : THREE.MathUtils.clamp(0.4 + spread * 0.1, 0.62, 0.78) - punch * 0.05));
   }
   private specialCam: { at: THREE.Vector3; until: number } | null = null;
 
