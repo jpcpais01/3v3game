@@ -192,8 +192,9 @@ export class Game {
     this.engine.orbit = on;
     if (!on) return;
     this.engine.setYaw(0);
-    this.engine.setShot(10, new THREE.Vector3(0, 1.45, 1.2));
-    this.engine.setZoom(0.62);
+    // framed for Torvak's full height (he towers over the rest) so the title stays clear
+    this.engine.setShot(10, new THREE.Vector3(0, 1.62, 1.2));
+    this.engine.setZoom(0.7);
     // V formation facing the camera, favourite hero in front
     const fav = (localStorage.getItem('3v3.fav') as HeroId) || 'torvak';
     const order = [...HERO_IDS].sort((a, b) => (a === fav ? -1 : b === fav ? 1 : 0));
