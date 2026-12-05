@@ -350,15 +350,29 @@ export class VFX {
   update(dt: number) {
     this.add.update(dt);
     this.alpha.update(dt);
-    this.fx = this.fx.filter((f) => {
-      const alive = f.update(dt);
-      if (!alive) f.dispose?.();
-      return alive;
-    });
+    // Fx spawned from inside another fx's update (e.g. a slash fired by a follow callback) land in
+    // this.fx while we iterate: swap the list first so they are kept, not silently dropped (dropped
+    // fx were never updated or removed, leaving frozen slashes in the air for the rest of the game).
+    const cur = this.fx;
+    this.fx = [];
+    const keep: Fx[] = [];
+    for (const f of cur) {
+      let alive = false;
+      try { alive = f.update(dt); } catch (err) { console.warn('fx update failed', err); }
+      if (alive) keep.push(f);
+      else f.dispose?.();
+    }
+    this.fx = keep.concat(this.fx);
   }
 
+  /** Remove every running effect and particle (between battles). */
   clear() {
-    for (const f of this.fx) f.dispose?.();
+    let guard = 0;
+    while (this.fx.length && guard++ < 4) {
+      const cur = this.fx;
+      this.fx = [];
+      for (const f of cur) f.dispose?.();
+    }
     this.fx = [];
   }
 
