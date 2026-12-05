@@ -389,7 +389,16 @@ export class BattleView {
         const dst = this.uv(e.dst);
         const u = this.unit(e.dst);
         const col = e.type === 'magic' ? new THREE.Color('#d7a0ff') : e.type === 'true' ? new THREE.Color('#ffffff') : new THREE.Color('#ffe0b0');
-        dst.view.hit(e.crit ? 0.9 : 0.55, col);
+        const srcVis = e.src >= 0 && e.src !== e.dst ? this.units[e.src] : undefined;
+        const dot = e.amt < 40 && !e.crit;
+        dst.view.hit(dot ? 0.15 : e.crit ? 0.95 : 0.6, col, srcVis?.view.group.position);
+        if (!dot) {
+          // hit-stop: melee blows freeze both fighters for a few frames
+          const melee = srcVis && !this.unit(e.src).def.ranged && srcVis.view.acting;
+          const stop = e.crit ? 0.1 : e.amt > 220 ? 0.085 : melee ? 0.065 : 0.035;
+          dst.view.hitStop(stop, e.crit ? 0.07 : 0.04);
+          if (melee) srcVis!.view.hitStop(stop);
+        }
         const p = this.head(e.dst, this.tmp);
         this.engine.toScreen(p, this.scr);
         if (this.scr.visible) this.overhead.text(this.scr.x, this.scr.y - 10, `${e.amt}${e.crit ? '!' : ''}`, e.crit ? 'crit' : e.type, e.crit || e.amt > 200);
@@ -399,7 +408,7 @@ export class BattleView {
           this.vfx.impact(this.chest(e.dst), '#ffd36a', 1.1);
         } else sfx.play(e.type === 'magic' ? 'hitMagic' : 'hit', 0.6);
         if (e.shielded > 0) dst.shield?.pulse();
-        if (u.hp < u.maxHp * 0.25 && u.alive) dst.view.hit(0.3, new THREE.Color('#ff2a2a'));
+        if (u.hp < u.maxHp * 0.25 && u.alive) dst.view.tint(0.3, new THREE.Color('#ff2a2a'));
         break;
       }
       case 'heal': {
@@ -407,7 +416,7 @@ export class BattleView {
         this.engine.toScreen(p, this.scr);
         if (this.scr.visible && e.amt >= 8) this.overhead.text(this.scr.x, this.scr.y - 10, `+${e.amt}`, 'heal', e.amt > 150);
         this.vfx.emit({ pos: this.feet(e.dst), spread: 0.45, spreadY: 0.1, up: 2.2, life: [0.5, 0.9], size: [0.16, 0.03], color: '#c8ffd0', color1: '#3aff7a', frame: FRAME.star, drag: 1 }, 8);
-        this.uv(e.dst).view.hit(0.25, new THREE.Color('#5aff8a'));
+        this.uv(e.dst).view.tint(0.25, new THREE.Color('#5aff8a'));
         break;
       }
       case 'shield': {
@@ -495,7 +504,7 @@ export class BattleView {
     this.vfx.ring(p, col, 1.6, 0.6, 0.3);
     this.vfx.pillar(p, col, 0.55, 3.5, 0.9);
     this.vfx.emit({ pos: p.clone().setY(0.4), spread: 0.8, spreadY: 0.1, up: 3.5, life: [0.5, 0.9], size: [0.1, 0.02], color: '#ffffff', color1: col, frame: FRAME.spark, stretch: 0.12 }, 26);
-    v.hit(0.7, new THREE.Color(col));
+    v.tint(0.7, new THREE.Color(col));
     // brief dramatic slow-down
     this.engine.timeScale = 0.45;
     setTimeout(() => (this.engine.timeScale = 1), 260);

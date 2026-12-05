@@ -29,6 +29,9 @@ export async function devtest() {
   if (params.get('ty')) engine.target.y = Number(params.get('ty'));
   if (params.get('yaw')) engine.setYaw(THREE.MathUtils.degToRad(Number(params.get('yaw'))));
   if (params.get('line')) views.forEach((v, i) => v.group.position.set((i - 2) * 1.6, 0.2, 0));
+  const only = params.get('only');
+  if (only) views.forEach((v) => (v.group.visible = v.id === only, v.group.position.set(0, 0.2, 0)));
+  if (params.get('face')) views.forEach((v) => v.faceAngle(Number(params.get('face'))));
   engine.onFrame((dt, t) => {
     G.uTime.value = t;
     arena.update(dt, t);
@@ -50,6 +53,62 @@ export async function devtest() {
   const t = Number(params.get('t') ?? 0);
   if (t) for (const v of views) v.mixer.setTime(t);
   engine.start();
+  // test hook: show one hero in a frozen pose, seen from a given angle
+  (window as any).__pose = (id: string, clip: string, f: number, yawDeg: number, dist = 5, ty = 1.1, pitch = 8) => {
+    for (const v of views) {
+      v.group.visible = v.id === id;
+      v.group.position.set(0, 0.2, 0);
+      if (v.id === id) {
+        if (clip === 'none' || clip === 'fist') {
+          v.mixer.stopAllAction();
+          v.model.traverse((o) => (o as THREE.SkinnedMesh).isSkinnedMesh && (o as THREE.SkinnedMesh).skeleton.pose());
+          if (clip === 'fist') v.model.traverse((o) => {
+            const m = /^(fingers|thumb)\.?([LR])$/.exec(o.name.replace('_', '.'));
+            if (!m) return;
+            const s = m[2] === 'L' ? 1 : -1;
+            if (m[1] === 'fingers') o.rotation.set(0, 0, -s * f);
+            else o.rotation.set(0.85 * 1.1, s * 0.85 * 0.45, 0);
+          });
+          (v as any).oneShotUntil = Infinity;
+          v.mixer.timeScale = 0;
+        } else {
+          v.mixer.timeScale = 1;
+          v.posePreview(clip, f);
+        }
+        (v as any).yaw = (v as any).yawGoal = 0;
+      }
+    }
+    if (!(window as any).__studio) {
+      (window as any).__studio = true;
+      arena.root.visible = false;
+      engine.scene.background = new THREE.Color('#3a3f4c');
+      const floor = new THREE.Mesh(new THREE.CircleGeometry(3, 48), new THREE.MeshStandardMaterial({ color: '#6c7080', roughness: 0.9 }));
+      floor.rotation.x = -Math.PI / 2;
+      floor.position.y = 0.2;
+      floor.receiveShadow = true;
+      engine.scene.add(floor, arena.sun, arena.sun.target, arena.hemi);
+      if (params.get('bones')) for (const v of views) {
+        const h = new THREE.SkeletonHelper(v.model);
+        (h.material as THREE.LineBasicMaterial).depthTest = false;
+        (h.material as THREE.LineBasicMaterial).linewidth = 2;
+        h.renderOrder = 10;
+        engine.scene.add(h);
+      }
+    }
+    (engine as any).zoom = (engine as any).zoomGoal = 1;
+    engine.distance = dist;
+    engine.target.set(0, ty, 0);
+    const look = (window as any).__look as string | undefined;
+    const v = views.find((x) => x.id === id);
+    if (look && v) {
+      v.update(0);
+      v.group.updateMatrixWorld(true);
+      engine.target.copy(v.bonePos(look as any));
+    }
+    engine.pitch = THREE.MathUtils.degToRad(pitch);
+    engine.setYaw(THREE.MathUtils.degToRad(yawDeg), true);
+  };
   (window as any).__ready = true;
   (window as any).THREE = THREE;
+  (window as any).__views = views;
 }

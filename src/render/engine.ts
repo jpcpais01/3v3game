@@ -157,18 +157,26 @@ export class Engine {
     if (instant) this.yaw = y;
   }
 
+  /** one engine frame (exposed for the deterministic capture harness) */
+  frame(raw: number) {
+    const dt = raw * this.timeScale;
+    this.time += dt;
+    for (const fn of this.frameFns) fn(dt, this.time);
+    this.updateCamera(raw);
+    if (this.composer) this.composer.render(raw);
+    else this.renderer.render(this.scene, this.camera);
+  }
+
   start() {
     let last = performance.now();
+    const w = window as unknown as { __manual?: boolean };
     const loop = (now: number) => {
       const raw = Math.min(0.1, (now - last) / 1000);
       last = now;
-      this.trackPerformance(raw * 1000, now);
-      const dt = raw * this.timeScale;
-      this.time += dt;
-      for (const fn of this.frameFns) fn(dt, this.time);
-      this.updateCamera(raw);
-      if (this.composer) this.composer.render(raw);
-      else this.renderer.render(this.scene, this.camera);
+      if (!w.__manual) {
+        this.trackPerformance(raw * 1000, now);
+        this.frame(raw);
+      }
       requestAnimationFrame(loop);
     };
     requestAnimationFrame(loop);
