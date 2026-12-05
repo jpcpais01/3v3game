@@ -246,6 +246,9 @@ function noise1(x: number) {
   return h(i) * (1 - u) + h(i + 1) * u;
 }
 
+/** dev switches for isolating procedural layers (?dev only) */
+export const DBG = { skip: new Set<string>() };
+
 export type LoopName = 'Idle' | 'Run' | 'Stun' | 'Victory';
 const LOOPS: LoopName[] = ['Idle', 'Run', 'Stun', 'Victory'];
 const RUN_CYCLE = 0.62;
@@ -379,6 +382,7 @@ export class HeroView {
         this.trails.push({ trail, last: new THREE.Vector3(NaN, 0, 0), on: 0 });
       }
     this.ik = new FootIK(this.bones, this.group);
+    this.boneList = Object.values(this.bones);
     if (HERO_STYLE[id] === 'archer' && this.bones['upperArm.L'] && this.bones['fingers.R']) {
       this.archery = new Archery(this.bones, this.model);
       this.group.add(this.archery.object);
@@ -402,6 +406,7 @@ export class HeroView {
     this.mixer.setTime(0);
     this.mixer.update(a.getClip().duration * frac);
     a.paused = true;
+    this.mixed = [];
     this.one = null;
     this.oneShotUntil = Infinity;
   }
@@ -463,13 +468,15 @@ export class HeroView {
     const fwd = px * Math.sin(this.yaw) + pz * Math.cos(this.yaw);
     const side = px * Math.cos(this.yaw) - pz * Math.sin(this.yaw);
     const s = Math.min(1.2, strength);
-    this.hitRotVel.x += -fwd * 13 * s; // pushed back → lean back
-    this.hitRotVel.y += side * 10 * s;
+    this.hitRotVel.x += fwd * 8 * s; // pushed back → lean back (x > 0 leans forward)
+    this.hitRotVel.y += side * 7 * s;
     this.kbVel.x += px * 5 * s;
     this.kbVel.y += pz * 5 * s;
   }
 
   private lastAttack = '';
+  private boneList: THREE.Bone[] = [];
+  private mixed: THREE.Quaternion[] = [];
   private archery: Archery | null = null;
   private aimTmp = new THREE.Vector3();
   private get shooting() {
@@ -595,7 +602,13 @@ export class HeroView {
       // idles breathe at their own, slowly wandering pace
       this.actions.get('Idle')?.setEffectiveTimeScale(0.88 + 0.12 * this.seed + 0.1 * noise1(this.time * 0.07 + this.seed * 50));
     }
+    // The mixer only writes a bone when its blended value CHANGED since the last frame, so the
+    // procedural layers below (look, sway, IK, archery) would pile up frame after frame on bones a
+    // clip holds still. Put back the mixer's own pose first, then let it update.
+    if (this.mixed.length) for (let i = 0; i < this.boneList.length; i++) this.boneList[i].quaternion.copy(this.mixed[i]);
     this.mixer.update(adt);
+    if (!this.mixed.length) this.mixed = this.boneList.map((b) => b.quaternion.clone());
+    else for (let i = 0; i < this.boneList.length; i++) this.mixed[i].copy(this.boneList[i].quaternion);
 
     // ── facing: critically damped spring on yaw
     let d = this.yawGoal - this.yaw;
@@ -611,7 +624,7 @@ export class HeroView {
     const leanGoalY = THREE.MathUtils.clamp(-this.yawVel * Math.min(speed, 4) * 0.02, -0.2, 0.2);
     spring2(this.lean, this.leanVel, leanGoalX, leanGoalY, 10, 0.75, dt);
     // ── hit flinch (bouncy) and knockback (damped)
-    spring2(this.hitRot, this.hitRotVel, 0, 0, 16, 0.32, dt);
+    spring2(this.hitRot, this.hitRotVel, 0, 0, 16, 0.45, dt);
     if (this.lungeAt >= 0 && this.time >= this.lungeAt) {
       this.lungeAt = -1;
       this.kbVel.x += Math.sin(this.yaw) * this.lungePow;
@@ -631,14 +644,16 @@ export class HeroView {
       const n1 = noise1(t * 0.31) * idleW;
       const n2 = noise1(t * 0.23 + 40) * idleW;
       const n3 = noise1(t * 0.47 + 80) * idleW;
+      if (DBG.skip.has('noise')) { /* dev */ } else {
       rotLocal(sp, fl.x * 0.35 + n1 * 0.035, n2 * 0.05, fl.y * 0.3 + n3 * 0.025);
       rotLocal(ch, fl.x * 0.45, n3 * 0.04, fl.y * 0.35);
       rotLocal(hd, fl.x * 0.4 - this.lean.x * 0.5 + n2 * 0.05, n1 * 0.12, fl.y * 0.3 - this.lean.y * 0.4);
+      }
       // look: turn the head (and a little of the chest) toward the target, measured against where
       // the chest points NOW (so it works on top of any animation), eased and capped
       let ly = 0;
       let lp = 0;
-      if (this.lookTarget && !this.dead) {
+      if (this.lookTarget && !this.dead && !DBG.skip.has('look')) {
         this.group.updateMatrixWorld(true);
         ch.getWorldQuaternion(_cq);
         const f = _fwd.set(0, 0, 1).applyQuaternion(_cq);
@@ -663,14 +678,14 @@ export class HeroView {
       hd.getWorldQuaternion(_hq);
       _rel.copy(_cq).invert().multiply(_hq);
       const ang = 2 * Math.acos(Math.min(1, Math.abs(_rel.w)));
-      if (ang > 1.25) {
+      if (ang > 1.25 && !DBG.skip.has('clamp')) {
         _rel.slerp(_idq, 1 - 1.25 / ang);
         _hq.copy(_cq).multiply(_rel);
         hd.parent!.getWorldQuaternion(_pq2);
         hd.quaternion.copy(_pq2.invert().multiply(_hq));
       }
     }
-    this.model.rotation.set(dev ? 0 : this.lean.x, this.yaw, dev ? 0 : this.lean.y);
+    this.model.rotation.set(dev || DBG.skip.has('lean') ? 0 : this.lean.x, this.yaw, dev || DBG.skip.has('lean') ? 0 : this.lean.y);
     let jx = 0;
     let jz = 0;
     if (this.freeze > 0 && this.freezeAmp > 0) {
@@ -707,7 +722,7 @@ export class HeroView {
       if (this.ik.weight > 0.001) {
         this.group.updateMatrixWorld(true);
         const free = this.loopW['Run'] > 0.3 || speed > 0.35;
-        this.ik.update(dt, this.group.position.y, this.yaw, free, this.height);
+        if (!DBG.skip.has('ik')) this.ik.update(dt, this.group.position.y, this.yaw, free, this.height);
       }
     }
     // flash decay

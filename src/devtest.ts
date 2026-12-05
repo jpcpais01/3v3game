@@ -3,7 +3,7 @@ import { Engine } from './render/engine';
 import { Arena } from './render/arena';
 import { G } from './render/shared';
 import { loadManifest } from './render/assets';
-import { prepareHeroes, HeroView } from './render/heroView';
+import { prepareHeroes, HeroView, DBG } from './render/heroView';
 import { HERO_IDS } from './sim/heroes';
 
 export async function devtest() {
@@ -178,6 +178,7 @@ export async function devtest() {
   };
   (window as any).__labLen = 14.5;
   (window as any).__engineRef = engine;
+  (window as any).__DBG = DBG;
   (window as any).__ready = true;
   (window as any).THREE = THREE;
   (window as any).__views = views;
