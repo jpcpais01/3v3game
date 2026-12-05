@@ -571,6 +571,11 @@ export class HeroView {
   private swingV = 0;
   // turns: eyes and chest arrive first, the hips follow (the yaw still to go)
   private turnLeft = 0;
+  // idle fidget: now and then a deep breath, shoulders rise and drop (a settle), never in sync
+  private fidgetT = 4 + Math.random() * 8;
+  private fidgetAt = -1;
+  private fidgetAmp = 1;
+  private fidW = 1;
   private lead = 0;
   private leadV = 0;
   // knee give when the body lands (drop-in, knock-ups): sprung so it sinks, overshoots a touch and settles
@@ -819,6 +824,31 @@ export class HeroView {
           const fa = this.bones['foreArm.' + sd];
           if (ua) rotWorldAxis(ua, _left, this.swing);
           if (fa) rotWorldAxis(fa, _left, drag);
+        }
+        // fidget: inhale (chest lifts, shoulders rise, chin up a touch), then a sigh that drops the
+        // shoulders a little below rest before they settle
+        this.fidgetT -= dt * rest;
+        if (this.fidgetT <= 0 && this.fidgetAt < 0) {
+          this.fidgetAt = this.time;
+          this.fidgetAmp = 0.7 + Math.random() * 0.5;
+          this.fidgetT = 7 + Math.random() * 9;
+          if (Math.random() < 0.6) this.shiftT = Math.min(this.shiftT, 0.9); // often ends on the other leg
+        }
+        this.fidW += (Math.max(rest, 0.2) - this.fidW) * (1 - Math.exp(-dt * 6)); // (rest steps when a strike starts)
+        if (this.fidgetAt >= 0) {
+          const u = (this.time - this.fidgetAt) / 1.9;
+          if (u >= 1) this.fidgetAt = -1;
+          else {
+            const up = Math.sin(Math.PI * Math.min(1, u / 0.55)) ** 2;
+            const sag = u > 0.45 ? Math.sin((Math.PI * (u - 0.45)) / 0.55) ** 2 : 0;
+            const f = (up - 0.35 * sag) * this.fidgetAmp * this.fidW;
+            rotWorldAxis(ch, _left, -f * 0.09);
+            rotWorldAxis(hd, _left, -f * 0.05);
+            const cl = this.bones['clavicle.L'];
+            const cr = this.bones['clavicle.R'];
+            if (cl) rotWorldAxis(cl, _fwdA, f * 0.12);
+            if (cr) rotWorldAxis(cr, _fwdA, -f * 0.12);
+          }
         }
         // turn lead: what is left of a turn shows up front in the head and chest, so they arrive first
         // and the body unwinds behind them
