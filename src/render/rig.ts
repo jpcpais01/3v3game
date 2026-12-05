@@ -577,7 +577,7 @@ export function buildClipSpecs(style: AnimStyle): ClipSpec[] {
       // everyone else: weapon held high, pumped twice per loop, the body bouncing on its knees
       // (feet stay planted: no hopping)
       const pumpV = pump;
-      const raised = { down: 1.5, fwd: 2.55 - pumpV * 0.3, elbow: 0.25 + pumpV * 0.45, twist: -0.2 };
+      const raised = { down: 1.5, fwd: 2.55 - pumpV * 0.3, elbow: 0.25 + pumpV * 0.45, twist: -0.2, wrist: style === 'mage' ? -0.9 : 0 };
       const fist = { down: 1.15, fwd: 0.55, elbow: 1.6 + pumpV * 0.15, twist: 0.3, grip: 1.5 };
       return P({
         armL: style === 'archer' ? raised : fist,
