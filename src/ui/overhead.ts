@@ -17,7 +17,7 @@ export interface BarState {
 
 export class Overhead {
   root: HTMLDivElement;
-  private bars = new Map<number, { el: HTMLDivElement; hp: HTMLDivElement; lag: HTMLDivElement; sh: HTMLDivElement; su: HTMLDivElement; lagV: number; ticks: HTMLDivElement; lastMax: number }>();
+  private bars = new Map<number, { el: HTMLDivElement; hp: HTMLDivElement; lag: HTMLDivElement; sh: HTMLDivElement; su: HTMLDivElement; lagV: number; ticks: HTMLDivElement; lastMax: number; x: number; y: number; ly: number; off: number; vis: boolean }>();
   private pool: HTMLDivElement[] = [];
 
   constructor(parent: HTMLElement) {
@@ -42,6 +42,11 @@ export class Overhead {
         ticks: el.querySelector('.hp-ticks') as HTMLDivElement,
         lagV: 1,
         lastMax: 0,
+        x: 0,
+        y: 0,
+        ly: s.y,
+        off: 0,
+        vis: false,
       };
       this.bars.set(uid, b);
     }
@@ -66,7 +71,30 @@ export class Overhead {
       b.ticks.innerHTML = html;
     }
     b.el.classList.toggle('stunned', s.stunned);
-    b.el.style.transform = `translate3d(${s.x}px, ${s.y}px, 0)`;
+    b.x = s.x;
+    b.y = s.y;
+    b.vis = true;
+  }
+
+  /** Places this frame's bars, nudging overlapping ones apart vertically. */
+  flush() {
+    const list = [...this.bars.values()].filter((b) => b.vis);
+    list.sort((a, b) => b.y - a.y);
+    const W = 70;
+    const H = 17;
+    for (let i = 0; i < list.length; i++) {
+      const a = list[i];
+      let y = a.y;
+      for (let j = 0; j < i; j++) {
+        const o = list[j];
+        const oy = o.y + o.off;
+        if (Math.abs(o.x - a.x) < W && y > oy - H && y < oy + H) y = oy - H;
+      }
+      a.off += (y - a.y - a.off) * 0.3;
+      a.ly = a.y + a.off;
+      a.el.style.transform = `translate3d(${a.x}px, ${a.ly}px, 0)`;
+      a.vis = false;
+    }
   }
 
   removeBar(uid: number) {

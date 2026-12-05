@@ -176,6 +176,7 @@ export class BattleView {
     }
     const alpha = this.playing ? Math.min(1, this.acc / DT) : 1;
     for (let i = 0; i < this.units.length; i++) this.updateUnit(i, dt, alpha);
+    this.overhead.flush();
     this.updateProjectiles(dt);
   }
 

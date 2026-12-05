@@ -124,8 +124,11 @@ export class Game {
     step(100);
     this.engine.onFrame((dt, t) => this.frame(dt, t));
     this.engine.start();
-    // let a few frames compile shaders behind the loading screen
-    await new Promise((r) => setTimeout(r, 350));
+    // let a few frames compile shaders (and the UI fonts arrive) behind the loading screen
+    await Promise.all([
+      new Promise((r) => setTimeout(r, 350)),
+      Promise.race([Promise.all(['900 20px Cinzel', '700 16px Barlow', '700 16px "Barlow Condensed"'].map((f) => document.fonts.load(f))), new Promise((r) => setTimeout(r, 2000))]),
+    ]);
     loading.classList.add('done');
     setTimeout(() => loading.remove(), 700);
     const params = new URLSearchParams(location.search);
