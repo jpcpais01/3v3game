@@ -896,7 +896,7 @@ export class Game {
     this.renderBattleHud(mine, opp);
     this.engine.setShot(41, new THREE.Vector3(0, 0.35, m.myTeam === 0 ? -0.5 : 0.5));
     this.camFocus.set(0, 0, 0);
-    this.engine.setZoom(0.9 * BATTLE_CAM);
+    this.engine.setZoom(0.72 * BATTLE_CAM);
     setTimeout(() => {
       if (!this.battle) return;
       const f = document.createElement('div');
@@ -974,7 +974,8 @@ export class Game {
     if (this.camFocus.lengthSq() === 0) this.camFocus.copy(base);
     this.camFocus.lerp(goal, k);
     this.engine.targetGoal = this.camFocus;
-    this.engine.setZoom(BATTLE_CAM * (b.ended ? 0.72 : THREE.MathUtils.clamp(0.38 + spread * 0.12, 0.62, 0.9) - punch * 0.06));
+    // spread-out fights pull back a little, but never so far that the heroes turn into specks
+    this.engine.setZoom(BATTLE_CAM * (b.ended ? 0.7 : THREE.MathUtils.clamp(0.4 + spread * 0.1, 0.62, 0.78) - punch * 0.05));
   }
   private specialCam: { at: THREE.Vector3; until: number } | null = null;
 
