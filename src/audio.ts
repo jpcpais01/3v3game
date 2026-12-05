@@ -186,12 +186,30 @@ class Sfx {
     comp.ratio.value = 4;
     this.master.connect(comp).connect(this.ctx.destination);
     this.startAmbient();
+    this.music = new Music(this.ctx, comp);
+    this.music.setOn(!this.musicOff && !this.muted);
+    this.music.setMood(this.mood);
+  }
+
+  private music: Music | null = null;
+  musicOff = localStorage.getItem('3v3.music') === '0';
+  private mood: Mood = 'calm';
+  setMusic(on: boolean) {
+    this.musicOff = !on;
+    localStorage.setItem('3v3.music', on ? '1' : '0');
+    this.music?.setOn(on && !this.muted);
+  }
+  /** calm = menus and planning, battle = adds a drum pulse */
+  setMood(m: Mood) {
+    this.mood = m;
+    this.music?.setMood(m);
   }
 
   setMuted(m: boolean) {
     this.muted = m;
     localStorage.setItem('3v3.muted', m ? '1' : '0');
     if (this.master) this.master.gain.value = m ? 0 : 0.55;
+    this.music?.setOn(!m && !this.musicOff);
   }
 
   play(name: string, vol = 1) {
@@ -226,6 +244,169 @@ class Sfx {
     src.connect(lp).connect(g).connect(this.master!);
     src.start();
     lfo.start();
+  }
+}
+
+type Mood = 'calm' | 'battle';
+
+/**
+ * Generative score: warm pad chords and a harp-like arpeggio in D major
+ * through a synthetic hall reverb; battle mood adds low war drums.
+ */
+export class Music {
+  private out: GainNode;
+  private rev: ConvolverNode;
+  private wet: GainNode;
+  private drums: GainNode;
+  private timer = 0;
+  private next = 0;
+  private step = 0;
+  private on = false;
+  private readonly bpm = 84;
+  // I – vi – IV – V  (D, Bm, G, A) voiced low-mid
+  private readonly chords = [
+    [50, 57, 62, 66],
+    [47, 54, 59, 62],
+    [43, 50, 55, 59],
+    [45, 52, 57, 61],
+  ];
+
+  constructor(
+    private ctx: AudioContext,
+    dest: AudioNode,
+  ) {
+    this.out = ctx.createGain();
+    this.out.gain.value = 0;
+    this.rev = ctx.createConvolver();
+    this.rev.buffer = this.impulse(3.2);
+    this.wet = ctx.createGain();
+    this.wet.gain.value = 0.55;
+    this.drums = ctx.createGain();
+    this.drums.gain.value = 0;
+    this.drums.connect(this.out);
+    this.rev.connect(this.wet).connect(this.out);
+    this.out.connect(dest);
+  }
+
+  private impulse(sec: number) {
+    const len = Math.floor(this.ctx.sampleRate * sec);
+    const b = this.ctx.createBuffer(2, len, this.ctx.sampleRate);
+    for (let c = 0; c < 2; c++) {
+      const d = b.getChannelData(c);
+      for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 2.6);
+    }
+    return b;
+  }
+
+  setOn(on: boolean) {
+    if (on === this.on) return;
+    this.on = on;
+    const t = this.ctx.currentTime;
+    this.out.gain.cancelScheduledValues(t);
+    this.out.gain.setTargetAtTime(on ? 0.6 : 0, t, 0.8);
+    if (on && !this.timer) {
+      this.next = t + 0.1;
+      this.timer = window.setInterval(() => this.schedule(), 120);
+    } else if (!on && this.timer) {
+      window.setTimeout(() => {
+        if (!this.on) {
+          clearInterval(this.timer);
+          this.timer = 0;
+        }
+      }, 3000);
+    }
+  }
+
+  setMood(m: Mood) {
+    this.drums.gain.setTargetAtTime(m === 'battle' ? 0.9 : 0, this.ctx.currentTime, 1.2);
+  }
+
+  private hz(n: number) {
+    return 440 * Math.pow(2, (n - 69) / 12);
+  }
+
+  private schedule() {
+    const beat = 60 / this.bpm / 2; // eighth notes
+    while (this.next < this.ctx.currentTime + 0.4) {
+      const t = this.next;
+      const bar = Math.floor(this.step / 8);
+      const ch = this.chords[bar % 4];
+      const e = this.step % 8;
+      if (e === 0) for (const n of ch) this.pad(t, this.hz(n), beat * 8);
+      // harp arpeggio, sparse and slightly random
+      if (Math.random() < (e % 2 === 0 ? 0.8 : 0.35)) {
+        const pattern = [0, 1, 2, 3, 2, 3, 1, 2];
+        const n = ch[pattern[e]] + 12 + (Math.random() < 0.15 ? 12 : 0);
+        this.pluck(t, this.hz(n));
+      }
+      if (e === 0 || e === 3 || e === 4 || (e === 7 && bar % 2 === 1)) this.drum(t, e === 0 ? 1 : 0.6);
+      if (e === 4) this.drum(t, 0.35, true);
+      this.next += beat;
+      this.step++;
+    }
+  }
+
+  private pad(t: number, f: number, dur: number) {
+    const c = this.ctx;
+    const g = c.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(0.05, t + 1.2);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur + 1.5);
+    const lp = c.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.value = 900;
+    for (const det of [-7, 7]) {
+      const o = c.createOscillator();
+      o.type = 'sawtooth';
+      o.frequency.value = f;
+      o.detune.value = det;
+      o.connect(lp);
+      o.start(t);
+      o.stop(t + dur + 1.6);
+    }
+    lp.connect(g);
+    g.connect(this.rev);
+    g.connect(this.out);
+  }
+
+  private pluck(t: number, f: number) {
+    const c = this.ctx;
+    const o = c.createOscillator();
+    o.type = 'triangle';
+    o.frequency.value = f;
+    const o2 = c.createOscillator();
+    o2.type = 'sine';
+    o2.frequency.value = f * 2;
+    const g = c.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(0.06, t + 0.008);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 1.4);
+    const g2 = c.createGain();
+    g2.gain.value = 0.3;
+    o.connect(g);
+    o2.connect(g2).connect(g);
+    g.connect(this.rev);
+    g.connect(this.out);
+    o.start(t);
+    o2.start(t);
+    o.stop(t + 1.5);
+    o2.stop(t + 1.5);
+  }
+
+  private drum(t: number, v: number, high = false) {
+    const c = this.ctx;
+    const o = c.createOscillator();
+    o.type = 'sine';
+    o.frequency.setValueAtTime(high ? 180 : 95, t);
+    o.frequency.exponentialRampToValueAtTime(high ? 90 : 42, t + 0.25);
+    const g = c.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(0.35 * v, t + 0.006);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + (high ? 0.18 : 0.45));
+    o.connect(g).connect(this.drums);
+    g.connect(this.rev);
+    o.start(t);
+    o.stop(t + 0.5);
   }
 }
 

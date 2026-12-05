@@ -206,6 +206,7 @@ export class Game {
   showMenu() {
     this.cleanupMatch();
     this.phase = 'menu';
+    sfx.setMood('calm');
     this.setShowcase(true);
     this.engine.setYaw(0);
     this.arena.setPerspective(0);
@@ -312,6 +313,7 @@ export class Game {
           <div class="note">Picked automatically for your device. Resolution also adapts on the fly to keep the game smooth.</div>
         </div>
         <div class="toggle-row"><span>${ICON.sound}Sound</span><button class="switch ${sfx.muted ? '' : 'on'}" data-k="sound" aria-label="Sound"></button></div>
+        <div class="toggle-row"><span>${ICON.sound}Music</span><button class="switch ${sfx.musicOff ? '' : 'on'}" data-k="music" aria-label="Music"></button></div>
         <div class="toggle-row"><span>${ICON.bolt}Vibration</span><button class="switch ${hapticsOn() ? 'on' : ''}" data-k="haptics" aria-label="Vibration"></button></div>
         <div class="toggle-row" style="margin-bottom:18px"><span>${ICON.bolt}Show FPS</span><button class="switch ${this.fpsEl ? 'on' : ''}" data-k="fps" aria-label="Show FPS"></button></div>
         <button class="btn wide" data-a="back">${SHEEN}Done</button>
@@ -329,6 +331,7 @@ export class Game {
         const on = !sw.classList.contains('on');
         sw.classList.toggle('on', on);
         if (sw.dataset.k === 'sound') sfx.setMuted(!on);
+        if (sw.dataset.k === 'music') sfx.setMusic(on);
         if (sw.dataset.k === 'fps') this.toggleFps(on);
         if (sw.dataset.k === 'haptics') {
           setHaptics(on);
@@ -627,6 +630,7 @@ export class Game {
   private enterPlan() {
     const m = this.match!;
     this.phase = 'plan';
+    sfx.setMood('calm');
     this.setShowcase(false);
     this.battle?.dispose();
     this.battle = null;
@@ -844,6 +848,7 @@ export class Game {
     m.lastOpp = opp;
     this.waitingForOpp = false;
     this.phase = 'battle';
+    sfx.setMood('battle');
     this.planner?.dispose();
     this.planner = null;
     const teams: [Placement[], Placement[]] = m.myTeam === 0 ? [mine, opp] : [opp, mine];
@@ -993,6 +998,7 @@ export class Game {
     const m = this.match!;
     const b = this.battle!;
     this.phase = 'result';
+    sfx.setMood('calm');
     this.overhead.root.style.opacity = '0';
     const iWon = winner === m.myTeam;
     const draw = winner === -1;
