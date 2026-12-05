@@ -570,10 +570,13 @@ export class Performer {
       }
       out.shield = { q: W['foreArm.L'].clone(), pos: J.armL[3].clone(), S };
     }
-    // ---- sword (right hand): blade direction keyed, constrained by the wrist
-    if (this.clip.sword) {
-      const fd = out.foreR;
-      let bd = sph(ch('bladeAz') * DEG, ch('bladeEl') * DEG).applyQuaternion(chestQ).normalize();
+    // ---- blades (sword in the right hand, daggers in either): blade direction keyed, constrained by the wrist.
+    // Right uses bladeAz/bladeEl, left bladeAzL/bladeElL.
+    for (const s of ['R', 'L']) {
+      if (!(s === 'R' ? this.clip.sword : this.clip.swordL)) continue;
+      const fd = out['fore' + s];
+      const suf = s === 'R' ? '' : 'L';
+      let bd = sph(ch('bladeAz' + suf) * DEG, ch('bladeEl' + suf) * DEG).applyQuaternion(chestQ).normalize();
       const ang = Math.acos(clamp(bd.dot(fd), -1, 1));
       const lo = (this.clip.wristLo ?? 50) * DEG, hi = 118 * DEG;
       if (ang < lo || ang > hi) {
@@ -584,7 +587,8 @@ export class Performer {
         bd = fd.clone().applyAxisAngle(axis, target);
       }
       // keep the blade tip above the floor
-      const wrist = J.armR[3];
+      const arm = J['arm' + s];
+      const wrist = arm[3];
       const SL = this.clip.swordLen ?? 0.95;
       const tipY = wrist.y + bd.y * SL;
       if (tipY < 0.06) {
@@ -594,13 +598,12 @@ export class Performer {
         bd.set(bd.x * k, ny, bd.z * k).normalize();
       }
       const grip = wrist.clone().add(fd.clone().multiplyScalar(0.055)).add(bd.clone().multiplyScalar(-0.01));
-      // hand points between forearm and blade-perpendicular (fist)
       // the fist lies across the handle: the hand points along the forearm bent at the wrist until it is
-      // square to the blade (so the game's sword, which runs along the hand's thumb axis, follows bd exactly)
+      // square to the blade (so the game's weapon, which runs along the hand's thumb axis, follows bd exactly)
       const hd = fd.clone().sub(bd.clone().multiplyScalar(fd.dot(bd))).normalize();
-      J.armR[4] = wrist.clone().add(hd.multiplyScalar(D.hand));
-      W['hand.R'] = frameQ([V(-1, 0, 0), V(0, 0, 1)], [J.armR[4].clone().sub(wrist).normalize(), bd.clone()]);
-      out.sword = { grip, dir: bd, edge: fd.clone().sub(bd.clone().multiplyScalar(fd.dot(bd))).normalize() };
+      arm[4] = wrist.clone().add(hd.multiplyScalar(D.hand));
+      W['hand.' + s] = frameQ([V(s === 'R' ? -1 : 1, 0, 0), V(0, 0, 1)], [arm[4].clone().sub(wrist).normalize(), bd.clone()]);
+      out[s === 'R' ? 'sword' : 'swordL'] = { grip, dir: bd, edge: fd.clone().sub(bd.clone().multiplyScalar(fd.dot(bd))).normalize() };
     }
     out.fx = {};
     for (const k of this.clip.fxChannels || []) out.fx[k] = ch(k);

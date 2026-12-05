@@ -50,3 +50,35 @@ export function shieldOn(stance, dir, face) {
   const inv = m.clone().transpose();
   return { zL: z.applyMatrix4(inv).normalize(), yL: y.applyMatrix4(inv).normalize() };
 }
+
+/** Sorts channel keys by time; a later key at the same time wins. */
+export function sortCh(ch) {
+  for (const k of Object.keys(ch)) {
+    const m = new Map();
+    for (const key of ch[k]) m.set(Math.round(key[0] * 1000), key);
+    ch[k] = [...m.values()].sort((a, b) => a[0] - b[0]);
+  }
+  return ch;
+}
+
+/**
+ * Guard helpers for a hero. G holds scalar channel values; G.arms = { L?: armPose, R?: armPose }.
+ * shot(E, fill) builds the channels of a one-shot that starts and ends in the guard.
+ */
+export function guardKit(G) {
+  const scalars = Object.keys(G).filter((k) => typeof G[k] === 'number');
+  const guardCh = (ch, t) => {
+    for (const k of scalars) (ch[k] ??= []).push([t, G[k]]);
+    for (const [s, pose] of Object.entries(G.arms || {})) keyArm(ch, s, t, pose);
+  };
+  const shot = (E, fill) => {
+    const ch = {};
+    guardCh(ch, 0);
+    guardCh(ch, E);
+    const add = (k, ...keys) => (ch[k] ??= []).push(...keys);
+    const arm = (side, t, pose) => keyArm(ch, side, t, pose);
+    fill(add, arm);
+    return sortCh(ch);
+  };
+  return { guardCh, shot };
+}
