@@ -565,7 +565,7 @@ export function buildClipSpecs(style: AnimStyle): ClipSpec[] {
         // heavy knight: no hopping; blade thrust skyward, shield lifted with the shout, chest heaving
         return P({
           armL: { down: 1.0, fwd: 0.85 + pump * 0.3, elbow: 1.3 - pump * 0.2, twist: -0.25 },
-          armR: { down: 1.5, fwd: 2.45 + pump * 0.35, elbow: 0.6 - pump * 0.45, twist: -0.2 },
+          armR: { down: 1.5, fwd: 2.45 + pump * 0.35, elbow: 0.6 - pump * 0.45, twist: -0.2, wrist: -1.3 },
           legL: { lift: 0.3, knee: 0.4 + dip * 0.25 + pump * 0.08, spread: 0.16 },
           legR: { lift: -0.15, knee: 0.3 + dip * 0.2 + pump * 0.06, spread: 0.15 },
           spine: [-0.1 - pump * 0.1 + dip * 0.06, 0.1, 0],
