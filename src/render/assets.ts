@@ -71,6 +71,8 @@ export interface MapManifest {
   trees?: { file: string; items: TreeItem[] };
   /** world y of the ground around the trees (petals fade out below it) */
   groundY?: number;
+  /** world-space rectangle [x0, x1, z0, z1] paved with decorative hex tiles around the board */
+  floorFill?: [number, number, number, number];
   /** themed dressing built in code (lighting, sky, animated props) */
   theme?: 'blossom' | 'skyforge';
   /** separate models placed on the map, positions in the map's own units (before scale) */
@@ -101,6 +103,8 @@ export interface PropItem {
   /** degrees around Y */
   rotY?: number;
   mirror?: boolean;
+  /** how far to sink it into the ground, as a fraction of its height */
+  sink?: number;
   /** 0 = blue (player) side, 1 = red side: tints gate energy */
   team?: 0 | 1;
 }
