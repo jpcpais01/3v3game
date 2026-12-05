@@ -17,6 +17,9 @@ import { BattleView } from '../render/battleView';
 import { Overhead } from '../ui/overhead';
 import { Planner } from './planning';
 import { aiLineup, randomLineup } from './ai';
+
+/** Battle camera distance (and height) relative to the fight-following framing João tuned on 2026-12-05. */
+const BATTLE_CAM = 1.7;
 import { Net, newRoomCode, type NetMsg } from './net';
 import { HERO_IDS, HEROES } from '../sim/heroes';
 import { hashString } from '../sim/rng';
@@ -893,7 +896,7 @@ export class Game {
     this.renderBattleHud(mine, opp);
     this.engine.setShot(41, new THREE.Vector3(0, 0.35, m.myTeam === 0 ? -0.5 : 0.5));
     this.camFocus.set(0, 0, 0);
-    this.engine.setZoom(0.9);
+    this.engine.setZoom(0.9 * BATTLE_CAM);
     setTimeout(() => {
       if (!this.battle) return;
       const f = document.createElement('div');
@@ -971,7 +974,7 @@ export class Game {
     if (this.camFocus.lengthSq() === 0) this.camFocus.copy(base);
     this.camFocus.lerp(goal, k);
     this.engine.targetGoal = this.camFocus;
-    this.engine.setZoom(b.ended ? 0.62 : THREE.MathUtils.clamp(0.38 + spread * 0.12, 0.58, 0.9) - punch * 0.08);
+    this.engine.setZoom(BATTLE_CAM * (b.ended ? 0.72 : THREE.MathUtils.clamp(0.38 + spread * 0.12, 0.62, 0.9) - punch * 0.06));
   }
   private specialCam: { at: THREE.Vector3; until: number } | null = null;
 

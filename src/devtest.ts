@@ -115,8 +115,10 @@ export async function devtest() {
   // so we can record it frame by frame. __lab(id, yawDeg, dist) then __labStep(dt) per frame.
   let lab: { v: HeroView; t: number; fired: Set<string>; yaw: number; dist: number; foe: THREE.Vector3 } | null = null;
   (window as any).__lab = (id: string, yawDeg = 35, dist = 4.6) => {
-    (window as any).__pose(id, 'Idle', 0, yawDeg, dist, 1.0);
     const v = views.find((x) => x.id === id)!;
+    // frame every hero the same way regardless of its size
+    dist *= v.height / 2.1;
+    (window as any).__pose(id, 'Idle', 0, yawDeg, dist, v.height * 0.48);
     (v as any).oneShotUntil = 0;
     (v as any).one = null;
     v.mixer.timeScale = 1;
@@ -172,7 +174,7 @@ export async function devtest() {
     once('d', 12.8, () => v.die());
     v.update(dt);
     const p = v.group.position;
-    engine.target.set(p.x * 0.6, 1.0, p.z * 0.6);
+    engine.target.set(p.x * 0.6, v.height * 0.48, p.z * 0.6);
   };
   (window as any).__labLen = 14.5;
   (window as any).__engineRef = engine;

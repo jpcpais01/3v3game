@@ -12,6 +12,7 @@ import { G } from './shared';
 import { TEAM_COLORS } from './arena';
 import { FootIK } from './footIk';
 import { WeaponTrail } from './trail';
+import { Archery } from './archery';
 
 const TRAIL_COLOR: Partial<Record<HeroId, string>> = { torvak: '#9fd0ff', nyx: '#a86bff', sylvara: '#7dff9a' };
 
@@ -42,7 +43,7 @@ export async function prepareHeroes(renderer: THREE.WebGLRenderer, manifest: Man
             attachWeapon(rig, stance, ws, w);
           }
           const rest = boneRestPositions(rig.L);
-          const clips = applyMocap(HERO_STYLE[id], buildClipSpecs(HERO_STYLE[id]).map((s) => bakeClip(s, rest, 1)), rest.hips);
+          const clips = applyMocap(HERO_STYLE[id], buildClipSpecs(HERO_STYLE[id]).map((s) => bakeClip(s, rest, 1)), rest);
           templates.set(id, { kind: 'glb', L: rig.L, clips, glb: rig.group, height: m.height });
           return;
         } catch (e) {
@@ -51,7 +52,7 @@ export async function prepareHeroes(renderer: THREE.WebGLRenderer, manifest: Man
       }
       const p = proceduralHero(id);
       const rest = boneRestPositions(p.L);
-      const clips = applyMocap(HERO_STYLE[id], buildClipSpecs(HERO_STYLE[id]).map((s) => bakeClip(s, rest, 1)), rest.hips);
+      const clips = applyMocap(HERO_STYLE[id], buildClipSpecs(HERO_STYLE[id]).map((s) => bakeClip(s, rest, 1)), rest);
       templates.set(id, { kind: 'procedural', L: p.L, clips, geo: p.geo });
     }),
   );
@@ -209,6 +210,42 @@ function attachWeapon(rig: { bones: Record<BoneName, THREE.Bone>; L: Landmarks }
   bone.add(holder);
 }
 
+const _e = new THREE.Euler();
+const _qd = new THREE.Quaternion();
+const _cq = new THREE.Quaternion();
+const _hq = new THREE.Quaternion();
+const _rel = new THREE.Quaternion();
+const _idq = new THREE.Quaternion();
+const _pq2 = new THREE.Quaternion();
+const _fwd = new THREE.Vector3();
+const _hp = new THREE.Vector3();
+const _up = new THREE.Vector3(0, 1, 0);
+/** small rotation in the bone's own frame (quaternion-safe: never flips like Euler += does) */
+function rotLocal(b: THREE.Object3D, x: number, y: number, z: number) {
+  if (!x && !y && !z) return;
+  _e.set(x, y, z, 'XYZ');
+  b.quaternion.multiply(_qd.setFromEuler(_e));
+}
+/** turn a bone about the world vertical axis */
+function rotWorldY(b: THREE.Object3D, a: number) {
+  if (!a) return;
+  b.parent!.getWorldQuaternion(_pq2);
+  _qd.setFromAxisAngle(_up, a);
+  // local' = P⁻¹ · R · P · local
+  b.quaternion.premultiply(_pq2.clone().invert().multiply(_qd).multiply(_pq2));
+}
+/** smooth 1D value noise in [-1, 1] */
+function noise1(x: number) {
+  const i = Math.floor(x);
+  const f = x - i;
+  const h = (n: number) => {
+    const s = Math.sin(n * 127.1 + 311.7) * 43758.5453;
+    return (s - Math.floor(s)) * 2 - 1;
+  };
+  const u = f * f * (3 - 2 * f);
+  return h(i) * (1 - u) + h(i + 1) * u;
+}
+
 export type LoopName = 'Idle' | 'Run' | 'Stun' | 'Victory';
 const LOOPS: LoopName[] = ['Idle', 'Run', 'Stun', 'Victory'];
 const RUN_CYCLE = 0.62;
@@ -342,6 +379,10 @@ export class HeroView {
         this.trails.push({ trail, last: new THREE.Vector3(NaN, 0, 0), on: 0 });
       }
     this.ik = new FootIK(this.bones, this.group);
+    if (HERO_STYLE[id] === 'archer' && this.bones['upperArm.L'] && this.bones['fingers.R']) {
+      this.archery = new Archery(this.bones, this.model);
+      this.group.add(this.archery.object);
+    }
     for (const n of LOOPS) {
       const a = this.actions.get(n);
       if (!a) continue;
@@ -376,7 +417,14 @@ export class HeroView {
    */
   playOnce(name: 'Attack' | 'Attack2' | 'Cast' | 'Special' | 'Death' | 'Hit' | 'Flourish', impactIn?: number, total?: number) {
     if (name === 'Attack2' && !this.actions.has('Attack2')) name = 'Attack';
-    const a = this.actions.get(name);
+    let clipName: string = name;
+    if ((name === 'Attack' || name === 'Attack2') && this.actions.has('Attack3')) {
+      // three swings to pick from: never the same one twice in a row
+      const pool = ['Attack', 'Attack2', 'Attack3'].filter((n) => n !== this.lastAttack);
+      clipName = pool[Math.floor(Math.random() * pool.length)];
+    }
+    if (name === 'Attack' || name === 'Attack2') this.lastAttack = clipName;
+    const a = this.actions.get(clipName);
     if (!a) return;
     const clip = a.getClip();
     let scale = 1;
@@ -421,6 +469,14 @@ export class HeroView {
     this.kbVel.y += pz * 5 * s;
   }
 
+  private lastAttack = '';
+  private archery: Archery | null = null;
+  private aimTmp = new THREE.Vector3();
+  private get shooting() {
+    return !!this.one && !this.dead && (this.one.name === 'Attack' || this.one.name === 'Attack2' || this.one.name === 'Cast');
+  }
+  /** per-instance randomness (timing, sway) so two copies of a hero never move in lockstep */
+  private seed = Math.random();
   private lungeAt = -1;
   private lungePow = 0;
   /** Melee step-in: the body surges toward its facing just before the blow lands. */
@@ -536,6 +592,8 @@ export class HeroView {
       const goalScale = THREE.MathUtils.clamp(speed / this.runRef, 0.75, 1.45);
       this.runScale += (goalScale - this.runScale) * (1 - Math.exp(-dt * 6));
       this.actions.get('Run')?.setEffectiveTimeScale(this.runScale);
+      // idles breathe at their own, slowly wandering pace
+      this.actions.get('Idle')?.setEffectiveTimeScale(0.88 + 0.12 * this.seed + 0.1 * noise1(this.time * 0.07 + this.seed * 50));
     }
     this.mixer.update(adt);
 
@@ -564,36 +622,53 @@ export class HeroView {
     const sp = this.bones['spine'];
     const ch = this.bones['chest'];
     const hd = this.bones['head'];
+    const nk = this.bones['neck'];
+    if (!dev) this.archery?.turn(this.shooting, dt);
     if (sp && ch && hd && !dev) {
-      sp.rotation.x += fl.x * 0.35;
-      ch.rotation.x += fl.x * 0.45;
-      hd.rotation.x += fl.x * 0.4;
-      sp.rotation.z += fl.y * 0.3;
-      ch.rotation.z += fl.y * 0.35;
-      hd.rotation.z += fl.y * 0.3;
-      // head turns toward what the hero is looking at (bounded, eased)
+      // breathing / sway noise: each hero drifts on its own slow, non-repeating curves (idle only)
+      const idleW = this.loopW.Idle * (this.one ? 0.3 : 1);
+      const t = this.time + this.seed * 17;
+      const n1 = noise1(t * 0.31) * idleW;
+      const n2 = noise1(t * 0.23 + 40) * idleW;
+      const n3 = noise1(t * 0.47 + 80) * idleW;
+      rotLocal(sp, fl.x * 0.35 + n1 * 0.035, n2 * 0.05, fl.y * 0.3 + n3 * 0.025);
+      rotLocal(ch, fl.x * 0.45, n3 * 0.04, fl.y * 0.35);
+      rotLocal(hd, fl.x * 0.4 - this.lean.x * 0.5 + n2 * 0.05, n1 * 0.12, fl.y * 0.3 - this.lean.y * 0.4);
+      // look: turn the head (and a little of the chest) toward the target, measured against where
+      // the chest points NOW (so it works on top of any animation), eased and capped
       let ly = 0;
       let lp = 0;
-      if (this.lookTarget) {
-        const dx = this.lookTarget.x - this.group.position.x;
-        const dz = this.lookTarget.z - this.group.position.z;
-        let a = Math.atan2(dx, dz) - this.yaw;
+      if (this.lookTarget && !this.dead) {
+        this.group.updateMatrixWorld(true);
+        ch.getWorldQuaternion(_cq);
+        const f = _fwd.set(0, 0, 1).applyQuaternion(_cq);
+        hd.getWorldPosition(_hp);
+        const dx = this.lookTarget.x - _hp.x;
+        const dz = this.lookTarget.z - _hp.z;
+        let a = Math.atan2(dx, dz) - Math.atan2(f.x, f.z);
         a = Math.atan2(Math.sin(a), Math.cos(a));
-        ly = THREE.MathUtils.clamp(a, -1.0, 1.0) * (Math.abs(a) > 2.2 ? 0 : 1);
-        const dist = Math.hypot(dx, dz);
-        lp = THREE.MathUtils.clamp(-Math.atan2(this.lookTarget.y - this.height * 0.9, dist), -0.35, 0.3);
+        // targets behind the shoulder: don't wrench the neck round, look ahead instead
+        ly = Math.abs(a) > 2.0 ? 0 : THREE.MathUtils.clamp(a, -1.05, 1.05);
+        lp = THREE.MathUtils.clamp(Math.atan2(_hp.y - this.lookTarget.y, Math.hypot(dx, dz)), -0.3, 0.35);
       }
-      const kl = 1 - Math.exp(-dt * 5);
+      const kl = 1 - Math.exp(-dt * 4.5);
       this.look.x += (ly - this.look.x) * kl;
       this.look.y += (lp - this.look.y) * kl;
-      const nk = this.bones['neck'];
-      if (nk) nk.rotation.y += this.look.x * 0.4;
-      hd.rotation.y += this.look.x * 0.5;
-      ch.rotation.y += this.look.x * 0.15;
-      hd.rotation.x += this.look.y * 0.7;
-      // overlapping action: the head counters the body lean a little, lagging behind it
-      hd.rotation.x -= this.lean.x * 0.5;
-      hd.rotation.z -= this.lean.y * 0.4;
+      rotWorldY(ch, this.look.x * 0.18);
+      if (nk) rotWorldY(nk, this.look.x * 0.37);
+      rotWorldY(hd, this.look.x * (nk ? 0.45 : 0.82));
+      rotLocal(hd, this.look.y * 0.6, 0, 0);
+      // hard limit: whatever the layers add up to, the head stays within a human range of the chest
+      ch.getWorldQuaternion(_cq);
+      hd.getWorldQuaternion(_hq);
+      _rel.copy(_cq).invert().multiply(_hq);
+      const ang = 2 * Math.acos(Math.min(1, Math.abs(_rel.w)));
+      if (ang > 1.25) {
+        _rel.slerp(_idq, 1 - 1.25 / ang);
+        _hq.copy(_cq).multiply(_rel);
+        hd.parent!.getWorldQuaternion(_pq2);
+        hd.quaternion.copy(_pq2.invert().multiply(_hq));
+      }
     }
     this.model.rotation.set(dev ? 0 : this.lean.x, this.yaw, dev ? 0 : this.lean.y);
     let jx = 0;
@@ -616,6 +691,14 @@ export class HeroView {
     const sq = Math.max(-0.25, Math.min(0.25, this.squash * 0.035));
     this.model.scale.set(this.height * (1 + sq * 0.6), this.height * (1 - sq), this.height * (1 + sq * 0.6));
     this.model.position.set(this.kb.x * 0.12 + jx, this.lift + this.hover * (0.25 + Math.sin(this.time * 6) * 0.05), this.kb.y * 0.12 + jz);
+    // ── archery arms (needs the final body transform)
+    if (this.archery && !dev) {
+      const o = this.one;
+      const p = o && this.shooting ? (this.time - o.t0) / Math.max(1e-3, o.end - o.t0) : 0;
+      let tgt = this.lookTarget;
+      if (!tgt) tgt = this.aimTmp.set(this.group.position.x + Math.sin(this.yaw) * 6, this.height * 0.6, this.group.position.z + Math.cos(this.yaw) * 6);
+      this.archery.update(this.shooting, p, o ? (o.a.getClip().userData.impact as number) : 0.6, tgt, this.height);
+    }
     // ── feet: planted on the floor while the body moves above them
     {
       const deadFall = this.dead || this.one?.name === 'Death';
