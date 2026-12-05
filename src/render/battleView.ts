@@ -306,6 +306,7 @@ export class BattleView {
     if (u.alive) {
       const tv = u.target >= 0 && this.battle.units[u.target]?.alive ? this.units[u.target].view : null;
       v.lookTarget = tv ? this.lookTmp[i].copy(tv.group.position).setY(tv.height * 0.85) : null;
+      v.combat = !!tv && !this.ended;
       // footfall dust while running
       if (v.speed > 1.2) {
         vis.stepAcc = (vis.stepAcc ?? 0) + dt * v.speed;

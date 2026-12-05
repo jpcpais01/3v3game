@@ -396,6 +396,7 @@ export class HeroView {
         this.trails.push({ trail, last: new THREE.Vector3(NaN, 0, 0), on: 0 });
       }
     this.ik = new FootIK(this.bones, this.group);
+    this.bounce = HERO_STYLE[id] === 'assassin' ? 1 : HERO_STYLE[id] === 'knight' ? 0.6 : 0;
     this.boneList = Object.values(this.bones);
     // Cinderra's free hand gathers, coils and hurls her spells (the staff stays in the other)
     if (HERO_STYLE[id] === 'mage' && this.bones['upperArm.L'] && this.bones['spine']) this.cast = new CastLayer(this.bones as Record<string, THREE.Bone>, 'L');
@@ -571,6 +572,10 @@ export class HeroView {
   private swingV = 0;
   // turns: eyes and chest arrive first, the hips follow (the yaw still to go)
   private turnLeft = 0;
+  /** set while squared up to a foe: melee fighters stay light on their knees */
+  combat = false;
+  private ready = 0;
+  private bounce = 0; // per style: knee-bounce depth (0 = none)
   // idle fidget: now and then a deep breath, shoulders rise and drop (a settle), never in sync
   private fidgetT = 4 + Math.random() * 8;
   private fidgetAt = -1;
@@ -968,7 +973,13 @@ export class HeroView {
       this.giveV += (-wg * wg * this.give - 2 * 0.5 * wg * this.giveV) * h;
       this.give += this.giveV * h;
     }
-    const drop = dev ? 0 : Math.max(-0.02, Math.min(0.1, this.give * 0.3)) * this.height;
+    // fighting stance: between blows the melee fighters bob on their knees (the planted feet turn the dip
+    // into knee bend), each at its own tempo; strikes and runs fade it out
+    const readyGoal = this.combat && !DBG.skip.has('ready') && !this.dead && this.bounce > 0 ? this.loopW.Idle * (1 - this.oneW) * (this.pending ? 0 : 1) : 0;
+    this.ready += (readyGoal - this.ready) * (1 - Math.exp(-dt * 4));
+    const hz = (this.bounce > 0.8 ? 1.7 : 1.15) + 0.25 * this.seed;
+    const bob = this.ready * this.bounce * (0.5 - 0.5 * Math.cos(this.time * Math.PI * 2 * hz)) * 0.022;
+    const drop = dev ? 0 : (Math.max(-0.02, Math.min(0.1, this.give * 0.3)) + bob) * this.height;
     this.model.position.set(this.kb.x * 0.12 + jx + Math.cos(this.yaw) * so, ay - drop, this.kb.y * 0.12 + jz - Math.sin(this.yaw) * so);
     // ── spell cast: torso wind-up, then the casting arm (needs the final body transform)
     if (this.cast && !dev) {
