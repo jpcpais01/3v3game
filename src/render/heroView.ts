@@ -364,7 +364,8 @@ export class HeroView {
    * Play a one-shot clip so its impact frame lands `impactIn` seconds from now
    * (keeps animation in sync with the simulation's hit timing).
    */
-  playOnce(name: 'Attack' | 'Cast' | 'Special' | 'Death' | 'Hit', impactIn?: number, total?: number) {
+  playOnce(name: 'Attack' | 'Attack2' | 'Cast' | 'Special' | 'Death' | 'Hit', impactIn?: number, total?: number) {
+    if (name === 'Attack2' && !this.actions.has('Attack2')) name = 'Attack';
     const a = this.actions.get(name);
     if (!a) return;
     const clip = a.getClip();
@@ -375,7 +376,7 @@ export class HeroView {
     a.reset().setEffectiveTimeScale(scale).setEffectiveWeight(0).play();
     const dur = clip.duration / scale;
     // snap into fast strikes, ease into big casts; the clips end on the stance so the fade-out is soft
-    this.one = { a, t0: this.time, end: name === 'Death' ? Infinity : this.time + dur, fadeIn: name === 'Attack' ? 0.05 : 0.09, fadeOut: Math.min(0.22, dur * 0.3), name };
+    this.one = { a, t0: this.time, end: name === 'Death' ? Infinity : this.time + dur, fadeIn: name === 'Attack' || name === 'Attack2' ? 0.05 : 0.09, fadeOut: Math.min(0.22, dur * 0.3), name };
     this.oneShotUntil = name === 'Death' ? Infinity : this.time + dur;
   }
 

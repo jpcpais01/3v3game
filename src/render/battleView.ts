@@ -49,6 +49,7 @@ interface UnitVis {
   hiddenUntil: number;
   emitAcc: number;
   stepAcc?: number;
+  atkN?: number;
 }
 
 export interface BattleHooks {
@@ -377,9 +378,13 @@ export class BattleView {
   private handle(e: SimEvent) {
     switch (e.k) {
       case 'atk': {
-        const v = this.uv(e.src).view;
+        const uvis = this.uv(e.src);
+        const v = uvis.view;
         const u = this.unit(e.src);
-        v.playOnce('Attack', Math.max(0.05, e.dur - 0.1));
+        // alternate between the two basic attacks (with an occasional repeat so it never feels metronomic)
+        uvis.atkN = (uvis.atkN ?? 0) + (Math.random() < 0.85 ? 1 : 0);
+        const alt = (uvis.atkN & 1) === 1;
+        v.playOnce(alt ? 'Attack2' : 'Attack', Math.max(0.05, e.dur - 0.1));
         const melee = !u.def.ranged;
         if (melee) {
           const yaw = Math.atan2(u.fx, u.fz);
@@ -389,7 +394,7 @@ export class BattleView {
           this.vfx.follow(delay + 0.01, (_d, t) => {
             if (t < delay) return;
             const pos = this.chest(e.src).add(new THREE.Vector3(u.fx * 0.35, 0.05, u.fz * 0.35));
-            if (id === 'torvak') this.vfx.slash(pos, yaw, '#bfe0ff', 1.15, 0.22, 0.6);
+            if (id === 'torvak') this.vfx.slash(pos, yaw, '#bfe0ff', 1.15, 0.22, alt ? -0.9 : 0.6, alt);
             else {
               this.vfx.slash(pos, yaw, '#b37bff', 0.85, 0.15, 0.2);
               this.vfx.slash(pos.clone().setY(pos.y + 0.1), yaw, '#61ffe0', 0.75, 0.15, -0.3, true);
