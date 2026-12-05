@@ -732,6 +732,7 @@ export class HeroView {
       this.actions.get('Run')?.setEffectiveTimeScale(this.runScale);
       // idles breathe at their own, slowly wandering pace
       this.actions.get('Idle')?.setEffectiveTimeScale(0.88 + 0.12 * this.seed + 0.1 * noise1(this.time * 0.07 + this.seed * 50));
+      this.actions.get('Victory')?.setEffectiveTimeScale(0.9 + 0.2 * this.seed + 0.08 * noise1(this.time * 0.11 + this.seed * 30));
     }
     // The mixer only writes a bone when its blended value CHANGED since the last frame, so the
     // procedural layers below (look, sway, IK, archery) would pile up frame after frame on bones a
@@ -771,7 +772,8 @@ export class HeroView {
     if (!dev) this.archery?.turn(this.shooting, dt, this.dead ? 0 : this.loopW.Idle);
     if (sp && ch && hd && !dev) {
       // breathing / sway noise: each hero drifts on its own slow, non-repeating curves (idle only)
-      const idleW = this.loopW.Idle * (this.one ? 0.3 : 1);
+      // (victory poses breathe and sway too: a held cheer read as a statue)
+      const idleW = (this.loopW.Idle + this.loopW.Victory * 0.8) * (this.one ? 0.3 : 1);
       const t = this.time + this.seed * 17;
       const n1 = noise1(t * 0.31) * idleW;
       const n2 = noise1(t * 0.23 + 40) * idleW;
@@ -788,7 +790,7 @@ export class HeroView {
         _fwdA.set(Math.sin(this.yaw), 0, Math.cos(this.yaw));
         // weight shift: every few seconds at rest the body settles onto one leg, hips up on that side,
         // shoulders tilting against them; the planted feet (foot IK) make the other knee give
-        const rest = this.dead ? 0 : this.loopW.Idle * (this.one ? 0.25 : 1);
+        const rest = this.dead ? 0 : (this.loopW.Idle + this.loopW.Victory * 0.7) * (this.one ? 0.25 : 1);
         this.shiftT -= dt;
         if (this.shiftT <= 0) {
           this.shiftT = 2.5 + Math.random() * 4.5;
