@@ -1099,11 +1099,17 @@ export class Game {
         <div class="result-sub ornament"><span>${over ? 'Match over' : `Round ${m.round}`}</span></div>
         <div class="bigscore"><span class="a">${m.score[0]}</span><i></i><span class="b">${m.score[1]}</span></div>
       </div>
-      <div class="dmg-panel frame"><div class="eyebrow">Damage dealt</div><div class="dmg-list">${units
+      <div class="result-stage passthrough"></div>
+      <div class="dmg-panel frame"><div class="eyebrow">Damage dealt</div><div class="dmg-cols">${[m.myTeam, 1 - m.myTeam]
         .map(
-          (u, i) => `<div class="dmg-row ${u.team === m.myTeam ? 'ally' : 'enemy'}" style="animation-delay:${0.3 + i * 0.06}s"><div class="face" style="--c:${u.def.color}"><img src="${this.portraits[u.def.id]}" /></div>
-          <div><div class="meta"><b>${u.def.name}${u === mvp ? `<span class="mvp">${ICON.crown}MVP</span>` : ''}</b><span>${u.damageDealt.toLocaleString()}${u.healingDone > 50 ? `<span class="heal-amt">+${u.healingDone.toLocaleString()}</span>` : ''}</span></div>
-          <div class="dmg-bar"><i style="width:${(u.damageDealt / maxD) * 100}%"></i></div></div></div>`,
+          (team) => `<div class="dmg-list">${units
+            .filter((u) => u.team === team)
+            .map(
+              (u, i) => `<div class="dmg-row ${u.team === m.myTeam ? 'ally' : 'enemy'}" style="animation-delay:${0.3 + i * 0.08}s"><div class="face" style="--c:${u.def.color}"><img src="${this.portraits[u.def.id]}" /></div>${u === mvp ? `<span class="mvp-badge">${ICON.crown}</span>` : ''}
+          <div class="dmg-info"><div class="meta"><b>${u.def.name}</b><span>${u.damageDealt.toLocaleString()}</span></div>
+          <div class="dmg-bar"><i style="width:${(u.damageDealt / maxD) * 100}%"></i></div>${u.healingDone > 50 ? `<small class="heal-amt">+${u.healingDone.toLocaleString()} healed</small>` : ''}</div></div>`,
+            )
+            .join('')}</div>`,
         )
         .join('')}</div></div>
       <div class="menu">${

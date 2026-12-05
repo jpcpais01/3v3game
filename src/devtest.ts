@@ -35,7 +35,10 @@ export async function devtest() {
   engine.onFrame((dt, t) => {
     G.uTime.value = t;
     arena.update(dt, t);
+    const lb = (window as any).__labActive as HeroView | undefined;
+    if (lb) (window as any).__labStep(dt);
     for (const v of views) {
+      if (v === lb) continue;
       if (anim !== 'Idle' && v.mixer.time > 0) {
         (v as any).loop = 'Idle';
       }
@@ -108,6 +111,60 @@ export async function devtest() {
     engine.pitch = THREE.MathUtils.degToRad(pitch);
     engine.setYaw(THREE.MathUtils.degToRad(yawDeg), true);
   };
+  // ── motion lab: drive one hero through a scripted routine with the real runtime (procedural layers on)
+  // so we can record it frame by frame. __lab(id, yawDeg, dist) then __labStep(dt) per frame.
+  let lab: { v: HeroView; t: number; fired: Set<string>; yaw: number; dist: number; foe: THREE.Vector3 } | null = null;
+  (window as any).__lab = (id: string, yawDeg = 35, dist = 4.6) => {
+    (window as any).__pose(id, 'Idle', 0, yawDeg, dist, 1.0);
+    const v = views.find((x) => x.id === id)!;
+    (v as any).oneShotUntil = 0;
+    (v as any).one = null;
+    v.mixer.timeScale = 1;
+    v.mixer.stopAllAction();
+    (v as any).loopW = { Idle: 1, Run: 0, Stun: 0, Victory: 0 };
+    for (const [n, a] of (v as any).actions as Map<string, THREE.AnimationAction>) if (['Idle', 'Run', 'Stun', 'Victory'].includes(n)) a.play();
+    v.playLoop('Idle', true);
+    v.group.position.set(0, 0.2, 0);
+    (v as any).yaw = (v as any).yawGoal = 0;
+    lab = { v, t: 0, fired: new Set(), yaw: yawDeg, dist, foe: new THREE.Vector3(0, 1, 3) };
+    (window as any).__labActive = v;
+    v.lookTarget = lab.foe;
+  };
+  (window as any).__labStep = (dt: number) => {
+    if (!lab) return;
+    const { v } = lab;
+    const t = (lab.t += dt);
+    const once = (k: string, at: number, fn: () => void) => {
+      if (t >= at && !lab!.fired.has(k)) {
+        lab!.fired.add(k);
+        fn();
+      }
+    };
+    // 0–1.2 idle · 1.2–4.2 run a loop · 4.2 stop · attacks · cast · special · hits · death
+    if (t > 1.2 && t < 4.2) {
+      const a = ((t - 1.2) / 3) * Math.PI * 2;
+      const r = 1.3;
+      v.group.position.set(Math.sin(a) * r, 0.2, r - Math.cos(a) * r);
+      v.faceAngle(a + Math.PI / 2);
+      v.playLoop('Run');
+    } else {
+      if (t >= 4.2) v.faceAngle(0);
+      v.playLoop('Idle');
+    }
+    once('a1', 4.8, () => v.playOnce('Attack', 0.42));
+    once('a2', 5.7, () => v.playOnce('Attack2', 0.42));
+    once('a3', 6.6, () => v.playOnce('Attack', 0.42));
+    once('c', 7.6, () => v.playOnce('Cast', 0.5));
+    once('s', 9.0, () => v.playOnce('Special', 0.7));
+    once('h1', 11.2, () => { v.hit(0.6, new THREE.Color('#ffe0b0'), lab!.foe); });
+    once('h2', 11.9, () => { v.hit(0.95, new THREE.Color('#ffe0b0'), lab!.foe); v.playOnce('Hit'); });
+    once('d', 12.8, () => v.die());
+    v.update(dt);
+    const p = v.group.position;
+    engine.target.set(p.x * 0.6, 1.0, p.z * 0.6);
+  };
+  (window as any).__labLen = 14.5;
+  (window as any).__engineRef = engine;
   (window as any).__ready = true;
   (window as any).THREE = THREE;
   (window as any).__views = views;

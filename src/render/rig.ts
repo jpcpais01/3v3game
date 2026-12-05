@@ -364,30 +364,31 @@ function stance(style: AnimStyle): PoseSpec {
       return {
         armL: { down: 1.05, fwd: 0.75, elbow: 1.35, twist: -0.2 }, // shield up in front
         armR: { down: 1.2, fwd: 0.35, elbow: 0.7, wrist: 0.2 }, // sword low-ready
-        legL: { lift: 0.18, spread: 0.12, knee: 0.3, foot: -0.1 },
-        legR: { lift: -0.12, spread: 0.12, knee: 0.18 },
-        spine: [0.06, 0.12, 0],
-        chest: [0.04, 0.05, 0],
-        head: [-0.05, -0.15, 0],
-        hip: [0, -0.02, 0],
+        legL: { lift: 0.22, spread: 0.15, knee: 0.3, foot: -0.1 },
+        legR: { lift: -0.18, spread: 0.14, knee: 0.2 },
+        spine: [0.08, 0.12, 0],
+        chest: [0.05, 0.05, 0],
+        head: [-0.07, -0.15, 0],
+        hip: [0, -0.045, 0],
         yaw: -0.12,
       };
     case 'mage':
       return {
         armL: { down: 1.1, fwd: 0.5, elbow: 1.2, twist: -0.25, wrist: -0.4 }, // open palm with flame
         armR: { down: 1.25, fwd: 0.2, elbow: 0.9 }, // holding staff upright
-        legL: { lift: 0.06, spread: 0.08, knee: 0.1 },
-        legR: { lift: -0.04, spread: 0.06, knee: 0.08 },
-        spine: [0.0, 0.05, 0],
-        chest: [-0.03, 0, 0],
-        head: [0.02, 0.05, 0],
+        legL: { lift: 0.12, spread: 0.1, knee: 0.1 },
+        legR: { lift: -0.1, spread: 0.08, knee: 0.08 },
+        spine: [0.03, 0.05, 0],
+        chest: [-0.02, 0, 0],
+        head: [0.0, 0.05, 0],
+        hip: [0, -0.025, 0],
       };
     case 'assassin':
       return {
         armL: { down: 1.0, fwd: 0.55, elbow: 1.1, twist: 0.4, wrist: 0.4 },
         armR: { down: 0.9, fwd: 0.3, elbow: 1.3, twist: -0.3, wrist: 0.4 },
-        legL: { lift: 0.5, spread: 0.18, knee: 0.75, foot: -0.25 },
-        legR: { lift: -0.05, spread: 0.2, knee: 0.55, foot: -0.15 },
+        legL: { lift: 0.38, spread: 0.2, knee: 0.55, foot: -0.15 },
+        legR: { lift: -0.32, spread: 0.22, knee: 0.4, foot: -0.1 },
         spine: [0.32, 0.1, 0],
         chest: [0.1, 0, 0],
         head: [-0.32, -0.1, 0],
@@ -398,20 +399,22 @@ function stance(style: AnimStyle): PoseSpec {
       return {
         armL: { down: 1.15, fwd: 0.35, elbow: 0.45, twist: 0.2 }, // bow held low
         armR: { down: 1.38, fwd: 0.12, elbow: 0.45 },
-        legL: { lift: 0.12, spread: 0.1, knee: 0.15 },
-        legR: { lift: -0.08, spread: 0.08, knee: 0.1 },
-        spine: [0.04, 0.2, 0],
-        head: [0, -0.2, 0],
+        legL: { lift: 0.16, spread: 0.12, knee: 0.15 },
+        legR: { lift: -0.12, spread: 0.1, knee: 0.1 },
+        spine: [0.06, 0.2, 0],
+        head: [-0.02, -0.2, 0],
+        hip: [0, -0.03, 0],
         yaw: -0.2,
       };
     case 'druid':
       return {
         armL: { down: 1.25, fwd: 0.2, elbow: 0.55, twist: -0.35, wrist: -0.3 },
         armR: { down: 1.2, fwd: 0.25, elbow: 1.0 },
-        legL: { lift: 0.05, spread: 0.06, knee: 0.08 },
-        legR: { spread: 0.06, knee: 0.05 },
-        spine: [-0.02, 0, 0],
-        head: [0.04, 0.05, 0.05],
+        legL: { lift: 0.1, spread: 0.08, knee: 0.08 },
+        legR: { lift: -0.06, spread: 0.07, knee: 0.05 },
+        spine: [0.0, 0, 0],
+        head: [0.02, 0.05, 0.05],
+        hip: [0, 0.0, 0],
       };
   }
 }
@@ -444,21 +447,21 @@ export function buildClipSpecs(style: AnimStyle): ClipSpec[] {
       return addPose(
         base,
         P({
-          spine: [b * 0.025, sin(k + 1) * 0.03, 0],
-          chest: [b * 0.03, 0, 0],
-          head: [-b * 0.03, sin(k * 0.5) * 0.06, 0],
-          armL: { down: b * 0.04, elbow: b * 0.06, fwd: 0, twist: 0 },
-          armR: { down: -b * 0.04, elbow: -b * 0.05, fwd: 0, twist: 0 },
-          legL: { knee: (b + 1) * 0.03, lift: (b + 1) * 0.015, spread: 0 },
-          legR: { knee: (b + 1) * 0.03, lift: (b + 1) * 0.015, spread: 0 },
-          hip: [sin(k * 0.5) * 0.008, -(b + 1) * 0.008, 0],
+          spine: [b * 0.03, sin(k * 0.5 + 1) * 0.04, -sin(k * 0.5) * 0.02],
+          chest: [-b * 0.05, 0, 0],
+          head: [b * 0.035, sin(k * 0.5) * 0.07, 0],
+          armL: { down: -b * 0.05, elbow: b * 0.08, fwd: b * 0.03, twist: 0 },
+          armR: { down: -b * 0.05, elbow: b * 0.07, fwd: b * 0.03, twist: 0 },
+          hips: [0, 0, sin(k * 0.5) * 0.03],
+          hip: [sin(k * 0.5) * 0.012, -(b + 1) * (style === 'druid' ? 0.004 : 0.012), 0],
         }),
       );
     },
   });
 
-  // ── run: proper two-step cycle with passing pose, arm counter-swing, bounce
-  const runLean = style === 'assassin' ? 0.42 : style === 'knight' ? 0.2 : 0.26;
+  // ── run: a stylised, bouncy chibi sprint. High knee drive, a real flight phase,
+  // pelvis rotating with each stride and the shoulders countering it, arms pumping.
+  const runLean = style === 'assassin' ? 0.5 : style === 'knight' ? 0.3 : 0.38;
   clips.push({
     name: 'Run',
     duration: 0.62,
@@ -466,29 +469,33 @@ export function buildClipSpecs(style: AnimStyle): ClipSpec[] {
     pose: (t) => {
       const k = (t / 0.62) * TAU;
       const sL = sin(k);
-      const sR = sin(k + Math.PI);
-      const thigh = (s: number) => (s > 0 ? s * 0.82 : s * 0.5); // hip flexes forward more than it extends
-      const knee = (k2: number) => 0.25 + Math.max(0, sin(k2 + 0.9)) * 1.25;
-      const bounce = (1 - Math.abs(cos(k))) * 0.04; // airborne at toe-off, lowest at mid-stance
-      const armSwing = style === 'knight' ? 0.35 : style === 'mage' || style === 'druid' ? 0.45 : 0.85;
+      const sR = -sL;
+      // hip flexes forward much more than it extends back
+      const thigh = (s: number) => (s > 0 ? s * 1.05 : s * 0.62);
+      // the swing leg folds hard right after toe-off, then reaches out before contact
+      const knee = (ph: number) => 0.3 + Math.pow(Math.max(0, sin(ph + 0.75)), 0.85) * 1.85;
+      const foot = (ph: number) => -0.55 * Math.max(0, -cos(ph + 0.3)) + 0.25 * Math.max(0, cos(ph));
+      // airborne around the extremes, lowest while one leg passes under the body
+      const bounce = Math.abs(sL) * 0.065;
+      const pump = style === 'knight' ? 0.45 : style === 'mage' || style === 'druid' ? 0.55 : 1.0;
       const pose = P({
-        legL: { lift: thigh(sL), spread: 0.06, knee: knee(k), foot: -0.2 * cos(k) },
-        legR: { lift: thigh(sR), spread: 0.06, knee: knee(k + Math.PI), foot: -0.2 * cos(k + Math.PI) },
+        legL: { lift: thigh(sL), spread: 0.05, knee: knee(k), foot: foot(k) },
+        legR: { lift: thigh(sR), spread: 0.05, knee: knee(k + Math.PI), foot: foot(k + Math.PI) },
         armL:
           style === 'knight'
-            ? { ...S.armL, fwd: (S.armL?.fwd ?? 0) + sR * 0.12 }
+            ? { ...S.armL, fwd: (S.armL?.fwd ?? 0) + sR * 0.18, elbow: (S.armL?.elbow ?? 1) + Math.max(0, sR) * 0.15 }
             : style === 'archer'
-              ? { down: 1.15, fwd: 0.4 + sR * 0.3, elbow: 0.5 }
-              : { down: 1.2, fwd: sR * armSwing, elbow: 0.9 + Math.max(0, sR) * 0.5, twist: 0.1 },
+              ? { down: 1.2, fwd: 0.35 + sR * 0.45, elbow: 0.7 + Math.max(0, sR) * 0.4, twist: 0.1 }
+              : { down: 1.42, fwd: sR * pump, elbow: 1.3 + Math.max(0, sR) * 0.5, twist: 0 },
         armR:
           style === 'mage' || style === 'druid'
-            ? { ...S.armR, fwd: (S.armR?.fwd ?? 0) + sL * 0.2 }
-            : { down: 1.2, fwd: sL * armSwing + (style === 'knight' ? 0.2 : 0), elbow: 0.9 + Math.max(0, sL) * 0.5, twist: -0.1 },
-        spine: [runLean, sin(k) * 0.12, 0],
-        chest: [0.05, sin(k) * 0.1, 0],
-        head: [-runLean * 0.8, -sin(k) * 0.15, 0],
-        hips: [0, -sin(k) * 0.18, 0],
-        hip: [0, -0.035 + bounce, 0],
+            ? { ...S.armR, fwd: (S.armR?.fwd ?? 0) + sL * 0.3, elbow: (S.armR?.elbow ?? 1) + Math.max(0, sL) * 0.2 }
+            : { down: 1.42, fwd: sL * pump + (style === 'knight' ? 0.25 : 0), elbow: 1.3 + Math.max(0, sL) * 0.5, twist: 0 },
+        hips: [0.05, -sL * 0.28, sin(2 * k) * 0.03],
+        spine: [runLean, sL * 0.22, 0],
+        chest: [0.06, sL * 0.12, -sin(2 * k) * 0.02],
+        head: [-runLean * 0.85 + bounce * 0.8, -sL * 0.25, 0],
+        hip: [0, -0.055 + bounce, 0],
       });
       return pose;
     },
@@ -573,7 +580,8 @@ export function buildClipSpecs(style: AnimStyle): ClipSpec[] {
   return clips.map((c) => ({
     ...c,
     pose: (t: number) => {
-      const p = c.pose(t);
+      const p0 = c.pose(t);
+      const p = WEIGHTED[c.name] ? weightLayer(p0, t, c.duration, c.impact ?? 0.45, WEIGHTED[c.name], style) : p0;
       const r = { ...p.r };
       for (const side of ['L', 'R'] as const) {
         const v = g[side];
@@ -585,6 +593,44 @@ export function buildClipSpecs(style: AnimStyle): ClipSpec[] {
       return { ...p, r };
     },
   }));
+}
+
+/**
+ * Full-body weight for strikes. The hand-authored clips mostly move the arms and torso;
+ * this layer drives the pelvis underneath them (feet stay planted through the leg IK):
+ *  - anticipation: sink and rock back onto the rear foot
+ *  - strike: drive the hips forward and down into the blow, leading the torso's turn
+ *  - recovery: settle back up, slower than the strike
+ * so every attack reads as a weight transfer from the ground up.
+ */
+const WEIGHTED: Record<string, number> = { Attack: 1, Attack2: 1, Cast: 0.75 };
+const sstep = (a: number, b: number, x: number) => {
+  const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
+  return t * t * (3 - 2 * t);
+};
+function weightLayer(p: Pose, t: number, dur: number, impact: number, amp: number, style: AnimStyle): Pose {
+  const ti = impact * dur;
+  const big = style === 'knight' ? 1.15 : style === 'archer' ? 0.55 : style === 'assassin' ? 0.8 : style === 'druid' ? 0.45 : 0.85;
+  const a = amp * big;
+  // anticipation rises to a peak just before the strike, then snaps away
+  const ant = sstep(0, ti * 0.8, t) * (1 - sstep(ti * 0.82, ti * 0.98, t));
+  // the strike arrives fast and leaves slowly
+  const str = sstep(ti * 0.8, ti * 1.02, t) * (1 - sstep(ti * 1.25, dur * 0.98, t));
+  const hip = p.hip ?? [0, 0, 0];
+  const r = { ...p.r };
+  const spine = r.spine ?? [0, 0, 0];
+  const hips = r.hips ?? [0, 0, 0];
+  // pelvis leads the torso's twist; the spine keeps the remainder
+  const lead = spine[1] * 0.45 * Math.min(1, ant + str);
+  r.hips = [hips[0] + 0.06 * str * a - 0.04 * ant * a, hips[1] + lead, hips[2]];
+  r.spine = [spine[0] + 0.1 * str * a - 0.05 * ant * a, spine[1] - lead, spine[2]];
+  const head = r.head ?? [0, 0, 0];
+  r.head = [head[0] - 0.08 * str * a + 0.04 * ant * a, head[1], head[2]];
+  return {
+    ...p,
+    r,
+    hip: [hip[0], hip[1] - (0.045 * ant + 0.06 * str) * a, hip[2] + (-0.035 * ant + 0.075 * str) * a],
+  };
 }
 
 /** [finger curl, thumb curl] for hands that hold something; null = animated freely. */
@@ -728,16 +774,18 @@ function styleClips(style: AnimStyle, st: (o?: PoseSpec) => Pose): ClipSpec[] {
         {
           // flick an ember bolt from the off-hand: draw back, snap forward, recoil
           name: 'Attack',
-          duration: 0.62,
+          // overhand fireball: lean back with the free hand cocked behind the head,
+          // step in and hurl it, follow through down across the body
+          duration: 0.72,
           loop: false,
           impact: 0.45,
           pose: keys([
             [0, st()],
-            [0.18, st({ armL: { down: 0.4, fwd: -0.35, elbow: 1.5, twist: 0.5, wrist: -0.7 }, spine: [-0.08, 0.38, 0], chest: [0, 0.22, 0], head: [0, -0.15, 0], hip: [0, -0.01, -0.02] }), easeOut],
-            [0.23, st({ armL: { down: 0.35, fwd: -0.45, elbow: 1.6, twist: 0.55, wrist: -0.75 }, spine: [-0.1, 0.42, 0], chest: [0, 0.24, 0], head: [0, -0.15, 0], hip: [0, -0.015, -0.025] })],
-            [0.28, st({ armL: { down: 1.2, fwd: 1.5, elbow: 0.05, twist: 0.2, wrist: 0.35 }, spine: [0.16, -0.32, 0], chest: [0.06, -0.16, 0], legL: { lift: 0.35, knee: 0.3 }, hip: [0, -0.03, 0.04] }), easeIn],
-            [0.36, st({ armL: { down: 1.1, fwd: 1.35, elbow: 0.3, twist: 0.1, wrist: 0.5 }, spine: [0.06, -0.38, 0], chest: [-0.04, -0.18, 0], head: [-0.1, 0, 0], legL: { lift: 0.32, knee: 0.3 }, hip: [0, -0.02, 0.02] }), easeOut],
-            [0.62, st()],
+            [0.2, st({ armL: { down: -0.35, fwd: -0.55, elbow: 1.65, twist: 0.35, wrist: -0.4 }, armR: { down: 1.2, fwd: 0.35, elbow: 0.9 }, spine: [-0.2, 0.5, 0], chest: [-0.1, 0.25, 0], head: [0.12, -0.55, 0], hip: [0, -0.02, -0.04] }), easeOut],
+            [0.27, st({ armL: { down: -0.45, fwd: -0.65, elbow: 1.75, twist: 0.4, wrist: -0.45 }, armR: { down: 1.2, fwd: 0.38, elbow: 0.9 }, spine: [-0.24, 0.56, 0], chest: [-0.12, 0.28, 0], head: [0.14, -0.6, 0], hip: [0, -0.025, -0.05] })],
+            [0.325, st({ armL: { down: 0.85, fwd: 1.55, elbow: 0.08, twist: -0.2, wrist: 0.5 }, armR: { down: 1.25, fwd: -0.2, elbow: 0.8 }, spine: [0.35, -0.45, 0], chest: [0.12, -0.25, 0], head: [-0.3, 0.5, 0], legL: { lift: 0.45, knee: 0.55 }, hip: [0, -0.05, 0.06] }), easeIn],
+            [0.43, st({ armL: { down: 1.3, fwd: 1.05, elbow: 0.35, twist: -0.3, wrist: 0.3 }, armR: { down: 1.25, fwd: -0.25, elbow: 0.8 }, spine: [0.3, -0.55, 0], chest: [0.15, -0.3, 0], head: [-0.32, 0.55, 0], legL: { lift: 0.45, knee: 0.55 }, hip: [0, -0.06, 0.07] }), easeOut],
+            [0.72, st()],
           ]),
         },
         {
