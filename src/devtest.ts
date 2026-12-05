@@ -124,6 +124,7 @@ export async function devtest() {
     v.mixer.timeScale = 1;
     v.mixer.stopAllAction();
     (v as any).loopW = { Idle: 1, Run: 0, Stun: 0, Victory: 0 };
+    (v as any).loopV = { Idle: 0, Run: 0, Stun: 0, Victory: 0 };
     for (const [n, a] of (v as any).actions as Map<string, THREE.AnimationAction>) if (['Idle', 'Run', 'Stun', 'Victory'].includes(n)) a.play();
     v.playLoop('Idle', true);
     v.group.position.set(0, 0.2, 0);
