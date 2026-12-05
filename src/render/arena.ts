@@ -8,7 +8,7 @@ import { makeNoise, makeStone, makeWaterNormal } from './textures';
 import { loadGLB, loadMap, type MapManifest } from './assets';
 import { blossomTrees, fallingPetals, floatingRocks, updateRocks } from './island';
 import { worldBelow } from './clouds';
-import { Skyforge } from './skyforge';
+import { Skyforge, bobIslets, modelIslets } from './skyforge';
 
 export const TEAM_COLORS = [new THREE.Color('#3aa0ff'), new THREE.Color('#ff4a5a')];
 const DAIS = 6.6; // half size of the stone dais
@@ -30,6 +30,7 @@ export class Arena {
   tiles!: THREE.InstancedMesh;
   private rocks?: THREE.Group;
   private forge?: Skyforge;
+  private islets: THREE.Object3D[] = [];
   /** which dressing is active (ambient effects follow it) */
   theme: 'blossom' | 'skyforge' | 'procedural' = 'procedural';
 
@@ -70,7 +71,7 @@ export class Arena {
     if (floating) {
       this.engine.scene.fog = new THREE.Fog(FOG_COLOR, 60, 260);
       this.root.add(worldBelow(r, this.engine.quality, forge));
-      if (!forge) {
+      if (!forge && !map!.islets) {
         this.rocks = floatingRocks();
         this.root.add(this.rocks);
       }
@@ -84,6 +85,11 @@ export class Arena {
       this.crystals.push(...this.forge.crystals);
     } else if (custom) {
       this.root.add(custom);
+      if (map!.islets) {
+        const rnd = srand(321);
+        this.islets = await modelIslets(map!.islets, (f) => loadGLB(r, f), rnd);
+        this.root.add(...this.islets);
+      }
       if (map!.trees?.items.length) {
         try {
           const src = await loadGLB(r, map!.trees.file);
@@ -783,6 +789,7 @@ export class Arena {
     }
     if (this.rocks) updateRocks(this.rocks, t);
     this.forge?.update(t, this.engine.camera);
+    if (this.islets.length) bobIslets(this.islets, t);
     if (this.crystalMat) this.crystalMat.emissiveIntensity = 1.4 + Math.sin(t * 1.4) * 0.35;
     for (const c of this.crystalGroup.children) {
       c.position.y = (c.userData.floatY as number) + Math.sin(t * 1.2 + c.position.z) * 0.25;

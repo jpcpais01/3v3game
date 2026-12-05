@@ -76,7 +76,19 @@ export interface MapManifest {
   /** separate models placed on the map, positions in the map's own units (before scale) */
   props?: PropItem[];
   /** small floating islands drifting around the map */
-  islets?: { file: string; count: number; riders?: { file: string; height: number }[] };
+  islets?: IsletConfig;
+}
+export interface IsletConfig {
+  /** one model, or several used in turn */
+  file?: string;
+  files?: string[];
+  count: number;
+  /** models stood on top of the first few islets */
+  riders?: { file: string; height: number }[];
+  /** glowing ember cracks (Skyforge look) */
+  glow?: boolean;
+  /** explicit spots [x, y, z, height] in world units (otherwise a ring around the map) */
+  spots?: [number, number, number, number][];
 }
 export type PropKind = 'gate' | 'tree' | 'crucible' | 'statue' | 'static';
 export interface PropItem {

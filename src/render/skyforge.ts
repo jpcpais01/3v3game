@@ -8,7 +8,7 @@
  */
 import * as THREE from 'three';
 import type { Engine } from './engine';
-import type { MapManifest, PropItem } from './assets';
+import type { IsletConfig, MapManifest, PropItem } from './assets';
 import { loadGLB } from './assets';
 import { G, srand } from './shared';
 import { makeNoise } from './textures';
@@ -298,7 +298,10 @@ export class Skyforge {
       this.root.add(fallingPetals(canopies, q, (map.groundY ?? 0) - 9, leafHues, ['#ff7a2a', '#e8461e', '#ffb03a', '#c9301a', '#ff9440'], 0.35));
     }
     this.root.add(this.embers(map, toWorld));
-    if (map.islets) await this.buildIslets(map.islets, get, rnd);
+    if (map.islets) {
+      this.islets = await modelIslets(map.islets, get, rnd);
+      this.root.add(...this.islets);
+    }
   }
 
   private addLight(color: THREE.ColorRepresentation, intensity: number, distance: number, pos: THREE.Vector3, kind: Flicker['kind'], phase: number) {
@@ -406,46 +409,6 @@ export class Skyforge {
     return pts;
   }
 
-  private async buildIslets(cfg: NonNullable<MapManifest['islets']>, get: (f: string) => Promise<THREE.Group>, rnd: () => number) {
-    const src = await get(cfg.file).catch(() => null);
-    if (!src) return;
-    const riders = await Promise.all((cfg.riders ?? []).map((r) => get(r.file).then((g) => ({ g, h: r.height })).catch(() => null)));
-    const ray = new THREE.Raycaster();
-    for (let i = 0; i < cfg.count; i++) {
-      const a = (i / cfg.count) * Math.PI * 2 + rnd() * 0.5;
-      const d = 16 + rnd() * 12 + (i % 2) * 5;
-      const h = 2.2 + rnd() * 3.2 + (i < riders.length ? 1.5 : 0);
-      const { holder, inner, bb } = place(src, h);
-      holder.position.set(Math.cos(a) * d, -3 - rnd() * 9 + (i % 3 === 0 ? 4 : 0), Math.sin(a) * d - 3);
-      holder.rotation.y = rnd() * 6.28;
-      inner.traverse((o) => {
-        const m = o as THREE.Mesh;
-        if (!m.isMesh) return;
-        m.material = forgeMaterial(m.material as THREE.Material, { heat: 1.8, phase: rnd() * 6.28 }, bb.min.y, bb.max.y - bb.min.y);
-      });
-      const r = riders[i];
-      if (r) {
-        // stand the rider on the islet's top surface
-        holder.updateMatrixWorld(true);
-        ray.set(new THREE.Vector3(0, h + 5, 0).applyMatrix4(holder.matrixWorld), new THREE.Vector3(0, -1, 0));
-        const hit = ray.intersectObject(inner, true)[0];
-        const top = hit ? holder.worldToLocal(hit.point.clone()).y : h * 0.7;
-        const rp = place(r.g, h * r.h);
-        rp.holder.position.y = top - 0.05 * h;
-        rp.holder.rotation.y = rnd() * 6.28;
-        rp.inner.traverse((o) => {
-          const m = o as THREE.Mesh;
-          if (m.isMesh) m.material = forgeMaterial(m.material as THREE.Material, { heat: 1.5, phase: rnd() * 6.28 }, rp.bb.min.y, rp.bb.max.y - rp.bb.min.y);
-        });
-        holder.add(rp.holder);
-      }
-      holder.userData.baseY = holder.position.y;
-      holder.userData.phase = rnd() * 6.28;
-      this.islets.push(holder);
-      this.root.add(holder);
-    }
-  }
-
   update(t: number, camera?: THREE.Camera) {
     if (this.nearGate && camera) {
       const c = camera.position;
@@ -460,9 +423,60 @@ export class Skyforge {
           ? f.base * (0.85 + Math.sin(t * 11 + ph) * 0.07 + Math.sin(t * 23.7 + ph * 2) * 0.05 + Math.sin(t * 3.3 + ph) * 0.06)
           : f.base * (0.75 + 0.25 * Math.sin(t * 1.1 + ph)) * (0.85 + 0.15 * Math.pow(0.5 + 0.5 * Math.sin(t * 2.3 + ph), 3));
     }
-    for (const m of this.islets) {
-      m.position.y = (m.userData.baseY as number) + Math.sin(t * 0.33 + (m.userData.phase as number)) * 0.55;
-      m.rotation.y += 0.0005;
+    bobIslets(this.islets, t);
+  }
+}
+
+/** Floating islets from models: varied size and turn, optional riders (e.g. broken pillars) standing on top. */
+export async function modelIslets(cfg: IsletConfig, get: (f: string) => Promise<THREE.Group>, rnd: () => number): Promise<THREE.Object3D[]> {
+  const files = cfg.files ?? (cfg.file ? [cfg.file] : []);
+  const srcs = (await Promise.all(files.map((f) => get(f).catch(() => null)))).filter((g): g is THREE.Group => !!g);
+  if (!srcs.length) return [];
+  const riders = await Promise.all((cfg.riders ?? []).map((r) => get(r.file).then((g) => ({ g, h: r.height })).catch(() => null)));
+  const ray = new THREE.Raycaster();
+  const out: THREE.Object3D[] = [];
+  const n = cfg.spots?.length ?? cfg.count;
+  const dress = (inner: THREE.Object3D, bb: THREE.Box3) =>
+    inner.traverse((o) => {
+      const m = o as THREE.Mesh;
+      if (!m.isMesh) return;
+      m.castShadow = false;
+      m.receiveShadow = false;
+      if (cfg.glow) m.material = forgeMaterial(m.material as THREE.Material, { heat: 1.6, phase: rnd() * 6.28 }, bb.min.y, bb.max.y - bb.min.y);
+    });
+  for (let i = 0; i < n; i++) {
+    const spot = cfg.spots?.[i];
+    const a = (i / n) * Math.PI * 2 + rnd() * 0.5;
+    const d = 16 + rnd() * 12 + (i % 2) * 5;
+    const h = spot ? spot[3] : 2.2 + rnd() * 3.2 + (i < riders.length ? 1.5 : 0);
+    const { holder, inner, bb } = place(srcs[i % srcs.length], h);
+    if (spot) holder.position.set(spot[0], spot[1], spot[2]);
+    else holder.position.set(Math.cos(a) * d, -3 - rnd() * 9 + (i % 3 === 0 ? 4 : 0), Math.sin(a) * d - 3);
+    holder.rotation.y = rnd() * 6.28;
+    dress(inner, bb);
+    const r = riders[i];
+    if (r) {
+      // stand the rider on the islet's top surface
+      holder.updateMatrixWorld(true);
+      ray.set(new THREE.Vector3(0, h + 5, 0).applyMatrix4(holder.matrixWorld), new THREE.Vector3(0, -1, 0));
+      const hit = ray.intersectObject(inner, true)[0];
+      const top = hit ? holder.worldToLocal(hit.point.clone()).y : h * 0.7;
+      const rp = place(r.g, h * r.h);
+      rp.holder.position.y = top - 0.05 * h;
+      rp.holder.rotation.y = rnd() * 6.28;
+      dress(rp.inner, rp.bb);
+      holder.add(rp.holder);
     }
+    holder.userData.baseY = holder.position.y;
+    holder.userData.phase = rnd() * 6.28;
+    out.push(holder);
+  }
+  return out;
+}
+
+export function bobIslets(islets: THREE.Object3D[], t: number) {
+  for (const m of islets) {
+    m.position.y = (m.userData.baseY as number) + Math.sin(t * 0.33 + (m.userData.phase as number)) * 0.55;
+    m.rotation.y += 0.0005;
   }
 }
