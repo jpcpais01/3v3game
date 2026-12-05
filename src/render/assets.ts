@@ -71,10 +71,35 @@ export interface MapManifest {
   trees?: { file: string; items: TreeItem[] };
   /** world y of the ground around the trees (petals fade out below it) */
   groundY?: number;
+  /** themed dressing built in code (lighting, sky, animated props) */
+  theme?: 'blossom' | 'skyforge';
+  /** separate models placed on the map, positions in the map's own units (before scale) */
+  props?: PropItem[];
+  /** small floating islands drifting around the map */
+  islets?: { file: string; count: number; riders?: { file: string; height: number }[] };
+}
+export type PropKind = 'gate' | 'tree' | 'crucible' | 'statue' | 'static';
+export interface PropItem {
+  file: string;
+  kind?: PropKind;
+  /** map units: x, y (ground under the prop), z */
+  pos: [number, number, number];
+  /** height in map units */
+  height: number;
+  /** degrees around Y */
+  rotY?: number;
+  mirror?: boolean;
+  /** 0 = blue (player) side, 1 = red side: tints gate energy */
+  team?: 0 | 1;
 }
 export interface Manifest {
   heroes: Partial<Record<HeroId, HeroManifest>>;
   map: MapManifest | null;
+}
+interface ManifestFile extends Partial<Manifest> {
+  /** every playable map by id; "map" (or ?map=<id>) picks one */
+  maps?: Record<string, MapManifest>;
+  defaultMap?: string;
 }
 
 const BASE = `${import.meta.env.BASE_URL}models/`;
@@ -93,8 +118,10 @@ export async function loadManifest(): Promise<Manifest> {
   try {
     const r = await fetch(`${BASE}manifest.json`, { cache: 'no-cache' });
     if (!r.ok) throw new Error(String(r.status));
-    const m = (await r.json()) as Manifest;
-    return { heroes: m.heroes ?? {}, map: m.map ?? null };
+    const m = (await r.json()) as ManifestFile;
+    const want = new URLSearchParams(location.search).get('map') ?? m.defaultMap;
+    const map = (want && m.maps?.[want]) || m.map || (m.maps ? Object.values(m.maps)[0] : null) || null;
+    return { heroes: m.heroes ?? {}, map };
   } catch {
     return { heroes: {}, map: null };
   }

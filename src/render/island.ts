@@ -131,8 +131,8 @@ export function blossomTrees(src: THREE.Object3D, items: TreeItem[]): { mesh: TH
 }
 
 /** Petals falling from canopies. Each petal loops on its own clock entirely on the GPU. */
-export function fallingPetals(canopies: { center: THREE.Vector3; radius: number }[], q: Quality, groundY: number, hues: number[] = []): THREE.Mesh {
-  const count = q.tier === 'low' ? 90 : q.tier === 'medium' ? 180 : 320;
+export function fallingPetals(canopies: { center: THREE.Vector3; radius: number }[], q: Quality, groundY: number, hues: number[] = [], palette = ['#ffb3d1', '#ff8fbf', '#ffd1e3', '#ff9ccc', '#ffe3ee'], density = 1): THREE.Mesh {
+  const count = Math.round((q.tier === 'low' ? 90 : q.tier === 'medium' ? 180 : 320) * density);
   // a petal: slightly cupped quad, shape cut in the fragment shader
   const base = new THREE.PlaneGeometry(1, 1, 2, 2);
   const bp = base.attributes.position;
@@ -145,7 +145,7 @@ export function fallingPetals(canopies: { center: THREE.Vector3; radius: number 
   const aSeed = new Float32Array(count * 4);
   const aCol = new Float32Array(count * 3);
   const r = srand(4242);
-  const pinks = ['#ffb3d1', '#ff8fbf', '#ffd1e3', '#ff9ccc', '#ffe3ee'].map((c) => new THREE.Color(c));
+  const pinks = palette.map((c) => new THREE.Color(c));
   for (let i = 0; i < count; i++) {
     const ci = i % canopies.length;
     const c = canopies[ci];
@@ -226,7 +226,7 @@ export function fallingPetals(canopies: { center: THREE.Vector3; radius: number 
 }
 
 /** Two cloud layers far below the island: a dense sea and faster wisps for parallax. */
-export function cloudSea(q: Quality): THREE.Group {
+export function cloudSea(q: Quality, dusk = false): THREE.Group {
   const g = new THREE.Group();
   const make = (y: number, size: number, density: number, speed: number, alpha: number, scale: number) => {
     const mat = new THREE.ShaderMaterial({
@@ -247,8 +247,8 @@ export function cloudSea(q: Quality): THREE.Group {
           float c = smoothstep(${(1 - density).toFixed(2)}, ${(1.25 - density).toFixed(2)}, n * 0.8 + n2 * 0.3);
           // fake lighting: brighter on the sun side of each puff
           float lit = clamp(0.55 + (fbm(uv + uSun.xz * 0.08) - n) * -3.0, 0.0, 1.0);
-          vec3 shade = vec3(0.50, 0.42, 0.70);
-          vec3 light = vec3(1.08, 0.90, 0.84) + uSunCol * 0.18;
+          vec3 shade = ${dusk ? 'vec3(0.17, 0.12, 0.30)' : 'vec3(0.50, 0.42, 0.70)'};
+          vec3 light = ${dusk ? 'vec3(0.62, 0.36, 0.42)' : 'vec3(1.08, 0.90, 0.84)'} + uSunCol * 0.18;
           vec3 col = mix(shade, light, lit);
           float r = length(vW.xz);
           float edge = 1.0 - smoothstep(${(size * 0.32).toFixed(1)}, ${(size * 0.5).toFixed(1)}, r);

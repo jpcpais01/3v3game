@@ -3,10 +3,12 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { COLS, ROWS, HEX_SIZE, hexToWorld } from '../sim/board';
 import type { Engine } from './engine';
 import { G, addWind, paint, srand } from './shared';
-import { bakeSky, FOG_COLOR, SUN_COLOR, SUN_DIR } from './sky';
+import { bakeSky, FOG_COLOR, SUN_COLOR, SUN_DIR, useDuskPalette } from './sky';
 import { makeNoise, makeStone, makeWaterNormal } from './textures';
 import { loadGLB, loadMap, type MapManifest } from './assets';
-import { blossomTrees, cloudSea, fallingPetals, floatingRocks, updateRocks } from './island';
+import { blossomTrees, fallingPetals, floatingRocks, updateRocks } from './island';
+import { worldBelow } from './clouds';
+import { Skyforge } from './skyforge';
 
 export const TEAM_COLORS = [new THREE.Color('#3aa0ff'), new THREE.Color('#ff4a5a')];
 const DAIS = 6.6; // half size of the stone dais
@@ -27,6 +29,9 @@ export class Arena {
   private cube!: THREE.Texture;
   tiles!: THREE.InstancedMesh;
   private rocks?: THREE.Group;
+  private forge?: Skyforge;
+  /** which dressing is active (ambient effects follow it) */
+  theme: 'blossom' | 'skyforge' | 'procedural' = 'procedural';
 
   constructor(private engine: Engine) {
     const scene = engine.scene;
@@ -58,14 +63,26 @@ export class Arena {
     let custom: THREE.Object3D | null = null;
     if (map) custom = await loadMap(r, map, this.engine.quality.tier === 'high').catch((e) => (console.warn('map load failed, using procedural map', e), null));
     const floating = !!custom && map!.sky === 'floating';
-    this.cube = bakeSky(r, this.engine.scene, this.engine.quality.tier === 'low' ? 128 : 256, floating).cube;
+    const forge = !!custom && map!.theme === 'skyforge';
+    this.theme = forge ? 'skyforge' : custom ? 'blossom' : 'procedural';
+    if (forge) useDuskPalette();
+    this.cube = bakeSky(r, this.engine.scene, this.engine.quality.tier === 'low' ? 128 : 256, floating, forge).cube;
     if (floating) {
       this.engine.scene.fog = new THREE.Fog(FOG_COLOR, 60, 260);
-      this.root.add(cloudSea(this.engine.quality));
-      this.rocks = floatingRocks();
-      this.root.add(this.rocks);
+      this.root.add(worldBelow(r, this.engine.quality, forge));
+      if (!forge) {
+        this.rocks = floatingRocks();
+        this.root.add(this.rocks);
+      }
     } else this.buildWater(map?.waterY ?? WATER_Y);
-    if (custom) {
+    if (custom && forge) {
+      this.root.add(custom);
+      this.forge = new Skyforge(this.engine);
+      await this.forge.build(map!, custom, this.sun, this.hemi);
+      this.root.add(this.forge.root);
+      this.braziers.push(...this.forge.crucibles);
+      this.crystals.push(...this.forge.crystals);
+    } else if (custom) {
       this.root.add(custom);
       if (map!.trees?.items.length) {
         try {
@@ -86,7 +103,8 @@ export class Arena {
       this.buildIslands();
       this.buildMountains();
     }
-    this.buildBoard(!!custom);
+    // the Skyforge gets real basalt hex tiles over its square forge grid
+    this.buildBoard(!!custom && !(forge && map!.board === 'tiles'));
   }
 
   // ─────────────────────────────── water ───────────────────────────────
@@ -336,7 +354,8 @@ export class Arena {
         m.setPosition(w.x, (rnd() - 0.5) * 0.03, w.z);
         tiles.setMatrixAt(i, m);
         const team = row < 3 ? 0 : 1;
-        col.set(team === 0 ? '#cfdcec' : '#f0d6cc').multiplyScalar(0.88 + rnd() * 0.12);
+        if (this.theme === 'skyforge') col.set(team === 0 ? '#5d6070' : '#6a5a5c').multiplyScalar(0.85 + rnd() * 0.15);
+        else col.set(team === 0 ? '#cfdcec' : '#f0d6cc').multiplyScalar(0.88 + rnd() * 0.12);
         tiles.setColorAt(i, col);
       }
     tiles.receiveShadow = true;
@@ -763,6 +782,7 @@ export class Arena {
       l.intensity = 8 + Math.sin(t * 13 + i * 3) * 1.2 + Math.sin(t * 27.3 + i) * 0.8 + Math.sin(t * 5.1) * 0.6;
     }
     if (this.rocks) updateRocks(this.rocks, t);
+    this.forge?.update(t, this.engine.camera);
     if (this.crystalMat) this.crystalMat.emissiveIntensity = 1.4 + Math.sin(t * 1.4) * 0.35;
     for (const c of this.crystalGroup.children) {
       c.position.y = (c.userData.floatY as number) + Math.sin(t * 1.2 + c.position.z) * 0.25;
