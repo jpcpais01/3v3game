@@ -947,6 +947,21 @@ function styleClips(style: AnimStyle, st: (o?: PoseSpec) => Pose): ClipSpec[] {
           ]),
         },
         {
+          // snap shot: quick half-draw from a low crouch, fired on the step, recoil hop back
+          name: 'Attack2',
+          duration: 0.56,
+          loop: false,
+          impact: 0.38,
+          pose: keys([
+            [0, st()],
+            [0.12, draw({ armR: { down: 0.1, fwd: 1.4, elbow: 1.3 }, spine: [0.12, AIM.spine, 0], legL: { lift: 0.45, spread: 0.24, knee: 0.55 }, legR: { lift: -0.3, spread: 0.22, knee: 0.5 }, hip: [0, -0.07, 0.01] }), easeOut],
+            [0.2, draw({ armR: { down: 0.05, fwd: 1.42, elbow: 2.1, twist: 0.25 }, spine: [0.15, AIM.spine + 0.05, 0], legL: { lift: 0.5, spread: 0.24, knee: 0.6 }, legR: { lift: -0.3, spread: 0.22, knee: 0.55 }, hip: [0, -0.08, 0.02] })],
+            [0.22, st({ armL: { down: 0.02, fwd: bowFwd, elbow: 0.05 }, armR: { down: -0.15, fwd: 0.4, elbow: 0.7, twist: 0.4 }, spine: [0.05, AIM.spine, 0], chest: [0, AIM.chest, 0], neck: [0, 0.6, 0], head: [0.05, 1.1, 0], legL: { lift: 0.4, spread: 0.24, knee: 0.4 }, legR: { lift: -0.25, spread: 0.22, knee: 0.35 }, hip: [0, -0.05, -0.03], yaw: AIM.yaw }), easeOut],
+            [0.34, st({ armL: { down: 0.02, fwd: bowFwd, elbow: 0.05 }, armR: { down: -0.15, fwd: 0.4, elbow: 0.7, twist: 0.4 }, spine: [-0.1, AIM.spine, 0], chest: [0, AIM.chest, 0], neck: [0, 0.6, 0], head: [0.05, 1.1, 0], legL: { lift: 0.4, spread: 0.24, knee: 0.4 }, legR: { lift: -0.25, spread: 0.22, knee: 0.35 }, hip: [0, -0.02, -0.04], yaw: AIM.yaw })],
+            [0.56, st()],
+          ]),
+        },
+        {
           // Piercing Gale: lean back, long draw
           name: 'Cast',
           duration: 0.85,
