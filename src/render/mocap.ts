@@ -139,7 +139,9 @@ const STYLE_MOCAP: Record<AnimStyle, Partial<Record<string, Use>>> = {
     Attack: { src: 'OverhandThrow', from: 0.15, impact: 0.26, mirror: true, keep: ARM_R, torso: 0.55, stand: 0.5 },
     // the sprite does a little happy dance
     Victory: { src: 'Dance', stand: 0.6 },
-    Cast: { src: 'PlantSeed', from: 0.5, to: 2.2, impact: 0.45, stand: 0.3 },
+    // the seed goes in with the free hand; the scepter stays in its keyed grip (planting with the
+    // scepter hand swung it across her face)
+    Cast: { src: 'PlantSeed', from: 0.5, to: 2.2, impact: 0.45, stand: 0.3, mirror: true, keep: ARM_R },
     Hit: { src: 'Hit_Chest', rate: 0.8, stand: 0.6 },
     Hit2: { src: 'Hit_Head', rate: 0.8, stand: 0.6, mirror: true },
     Death: { src: 'Death', stand: 0, bend: 1, drop: 1, head: 1 },
