@@ -162,6 +162,21 @@ export class Archery {
   private strPoleS = new THREE.Vector3();
   private memoL: ArmMemo = { u: new THREE.Quaternion(), f: new THREE.Quaternion(), p: new THREE.Vector3(), ok: false };
   private memoR: ArmMemo = { u: new THREE.Quaternion(), f: new THREE.Quaternion(), p: new THREE.Vector3(), ok: false };
+  // last frame's solved arm rotations: no arm bone may turn faster than a real arm can (~14 rad/s), so a
+  // solve that still finds the elbow on the other side (as the shot hands back to the clip) sweeps
+  // there over a few frames instead of flipping in one
+  private lim = new Map<THREE.Bone, THREE.Quaternion>();
+  private limit(bone: THREE.Bone, dt: number) {
+    const prev = this.lim.get(bone);
+    if (!prev) {
+      this.lim.set(bone, bone.quaternion.clone());
+      return;
+    }
+    const a = prev.angleTo(bone.quaternion);
+    const max = 14 * Math.max(dt, 1 / 120);
+    if (a > max) bone.quaternion.copy(prev.slerp(bone.quaternion, max / a));
+    prev.copy(bone.quaternion);
+  }
   private lastT = new THREE.Vector3();
   private smoothed = false;
   private bowS = new THREE.Vector3();
@@ -274,6 +289,7 @@ export class Archery {
       this.smoothed = false;
       this.poleOk = false;
       this.memoL.ok = this.memoR.ok = false;
+      this.lim.clear();
       return;
     }
     const draw = sstep(i * 0.25, i * 0.82, p);
@@ -310,6 +326,9 @@ export class Archery {
     const back = this.aim.clone().multiplyScalar(-0.25).addScaledVector(UP, -0.1);
     bowPole.normalize().multiplyScalar(w).addScaledVector(animPoleL, 1 - w).addScaledVector(back, 1 - w);
     solveTwoBone(b['upperArm.L'], b['foreArm.L'], b['hand.L'], bowT, bowPole, sw, this.memoL);
+    this.limit(b['upperArm.L'], dt);
+    this.limit(b['foreArm.L'], dt);
+    b['upperArm.L'].updateMatrixWorld(true);
     // bow upright: the hand's long axis (+X) along the aim, its thumb axis (+Z) up, canted a little
     {
       const X = this.aim.clone();
@@ -345,6 +364,9 @@ export class Archery {
     this.poleOk = true;
     strPole.copy(this.strPoleS).normalize().multiplyScalar(w).addScaledVector(animPoleR, 1 - w).addScaledVector(back, 1 - w);
     solveTwoBone(b['upperArm.R'], b['foreArm.R'], b['hand.R'], strT, strPole, sw, this.memoR);
+    this.limit(b['upperArm.R'], dt);
+    this.limit(b['foreArm.R'], dt);
+    b['upperArm.R'].updateMatrixWorld(true);
     // string fingers open on the release
     const fr = b['fingers.R'];
     if (fr && released) fr.rotation.z *= 1 - 0.75 * after;
