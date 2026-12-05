@@ -424,8 +424,8 @@ export class HeroView {
     if (name === 'Attack2' && !this.actions.has('Attack2')) name = 'Attack';
     let clipName: string = name;
     if ((name === 'Attack' || name === 'Attack2') && this.actions.has('Attack3')) {
-      // three swings to pick from: never the same one twice in a row
-      const pool = ['Attack', 'Attack2', 'Attack3'].filter((n) => n !== this.lastAttack);
+      // several swings to pick from: never the same one twice in a row
+      const pool = ['Attack', 'Attack2', 'Attack3', 'Attack4'].filter((n) => n !== this.lastAttack && this.actions.has(n));
       clipName = pool[Math.floor(Math.random() * pool.length)];
     }
     if (name === 'Attack' || name === 'Attack2') this.lastAttack = clipName;
