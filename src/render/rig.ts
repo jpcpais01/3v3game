@@ -617,16 +617,18 @@ function styleClips(style: AnimStyle, st: (o?: PoseSpec) => Pose): ClipSpec[] {
           ]),
         },
         {
-          // shield charge
+          // shield charge: brace, drive in behind the shield, bash, recover
           name: 'Cast',
           duration: 0.8,
           loop: false,
           impact: 0.52,
           pose: keys([
             [0, st()],
-            [0.12, st({ armL: { down: 0.9, fwd: 1.2, elbow: 1.5, twist: -0.1 }, spine: [0.35, 0.3, 0], legL: { lift: 0.6, knee: 0.9 }, legR: { lift: -0.4, knee: 0.5 }, hip: [0, -0.06, 0] })],
-            [0.42, st({ armL: { down: 0.9, fwd: 1.35, elbow: 1.5 }, spine: [0.45, 0.35, 0], legL: { lift: 0.8, knee: 1.1 }, legR: { lift: -0.6, knee: 0.2 }, hip: [0, -0.04, 0.06] })],
-            [0.52, st({ armL: { down: 0.6, fwd: 1.6, elbow: 0.7 }, spine: [0.5, 0.1, 0], legL: { lift: 0.7, knee: 0.6 }, legR: { lift: -0.5, knee: 0.4 }, hip: [0, -0.07, 0.1] }), easeOut],
+            [0.1, st({ armL: { down: 0.85, fwd: 1.3, elbow: 1.6, twist: -0.25 }, armR: { down: 1.3, fwd: -0.4, elbow: 0.8 }, spine: [0.45, 0.35, 0], chest: [0.1, 0.1, 0], head: [-0.35, -0.2, 0], legL: { lift: 0.7, knee: 1.1 }, legR: { lift: -0.35, knee: 0.6 }, hip: [0, -0.09, -0.02] }), easeOut],
+            [0.26, st({ armL: { down: 0.85, fwd: 1.4, elbow: 1.6, twist: -0.25 }, armR: { down: 1.3, fwd: -0.6, elbow: 0.7 }, spine: [0.6, 0.4, 0], chest: [0.12, 0.1, 0], head: [-0.45, -0.25, 0], legL: { lift: -0.4, knee: 0.5 }, legR: { lift: 0.9, knee: 1.2 }, hip: [0, -0.07, 0.04] })],
+            [0.42, st({ armL: { down: 0.85, fwd: 1.45, elbow: 1.55, twist: -0.25 }, armR: { down: 1.3, fwd: -0.6, elbow: 0.7 }, spine: [0.62, 0.4, 0], chest: [0.12, 0.1, 0], head: [-0.45, -0.25, 0], legL: { lift: 0.95, knee: 1.2 }, legR: { lift: -0.45, knee: 0.4 }, hip: [0, -0.06, 0.07] })],
+            [0.5, st({ armL: { down: 0.55, fwd: 1.7, elbow: 0.6, twist: -0.1 }, armR: { down: 1.2, fwd: -0.3, elbow: 0.9 }, spine: [0.55, 0.05, 0], chest: [0.15, -0.1, 0], head: [-0.4, 0, 0], legL: { lift: 0.8, knee: 0.7 }, legR: { lift: -0.55, knee: 0.35 }, hip: [0, -0.08, 0.12] }), easeIn],
+            [0.62, st({ armL: { down: 0.6, fwd: 1.6, elbow: 0.7 }, spine: [0.45, 0.05, 0], legL: { lift: 0.7, knee: 0.7 }, legR: { lift: -0.45, knee: 0.4 }, hip: [0, -0.07, 0.1] }), easeOut],
             [0.8, st()],
           ]),
         },
