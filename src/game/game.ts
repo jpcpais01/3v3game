@@ -252,7 +252,7 @@ export class Game {
       sfx.unlock();
       sfx.play('click');
       localStorage.setItem('3v3.name', input.value.trim() || name);
-      if (a === 'ai') this.startAI();
+      if (a === 'ai') this.wipe(() => this.startAI());
       if (a === 'create') this.joinOnline(newRoomCode(), true);
       if (a === 'join') this.showJoin();
       if (a === 'heroes') this.showCodex();
@@ -463,6 +463,24 @@ export class Game {
       if (t === wrap || t.closest('[data-a="close"]')) wrap.remove();
     });
     this.ui.appendChild(wrap);
+  }
+
+  /** Cinematic cut between scenes: quick fade through night-blue. */
+  private wiping = false;
+  private wipe(fn: () => void) {
+    if (this.wiping) return;
+    this.wiping = true;
+    const w = document.createElement('div');
+    w.className = 'wipe passthrough';
+    this.ui.appendChild(w);
+    requestAnimationFrame(() => w.classList.add('in'));
+    setTimeout(() => {
+      fn();
+      w.classList.remove('in');
+      w.classList.add('out');
+      this.wiping = false;
+      setTimeout(() => w.remove(), 450);
+    }, 230);
   }
 
   private showHelp() {
@@ -692,7 +710,7 @@ export class Game {
     this.layer.appendChild(tray);
     top.addEventListener('click', (e) => {
       const a = (e.target as HTMLElement).closest('[data-a]')?.getAttribute('data-a');
-      if (a === 'quit') this.showMenu();
+      if (a === 'quit') this.wipe(() => this.showMenu());
       if (a === 'help') this.showHelp();
     });
     tray.querySelector('[data-a="fight"]')!.addEventListener('click', () => this.lockIn(false));
@@ -892,7 +910,7 @@ export class Game {
     top.addEventListener('click', (e) => {
       const a = (e.target as HTMLElement).closest('[data-a]');
       if (!a) return;
-      if (a.getAttribute('data-a') === 'quit') this.showMenu();
+      if (a.getAttribute('data-a') === 'quit') this.wipe(() => this.showMenu());
       if (a.getAttribute('data-a') === 'speed' && this.battle) {
         this.battle.speed = this.battle.speed === 1 ? 2 : 1;
         a.innerHTML = `${this.battle.speed}×${ICON.fast}`;
@@ -1034,8 +1052,8 @@ export class Game {
       const a = (e.target as HTMLElement).closest('[data-a]')?.getAttribute('data-a');
       if (!a) return;
       sfx.play('click');
-      if (a === 'next') this.nextRound();
-      if (a === 'menu') this.showMenu();
+      if (a === 'next') this.wipe(() => this.nextRound());
+      if (a === 'menu') this.wipe(() => this.showMenu());
       if (a === 'rematch') this.requestRematch(s);
     });
     this.layer.appendChild(s);
