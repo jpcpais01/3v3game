@@ -84,8 +84,8 @@ const STYLE_MOCAP: Record<AnimStyle, Partial<Record<string, Use>>> = {
   knight: {
     Idle: { src: 'Idle_Shield_Loop', stand: 0.7 },
     Run: { src: 'Jog', stand: 0.2, bend: 0.45 },
-    Attack: { src: 'Sword_A', to: 1.05, impact: 0.24, stand: 0.45, yaw: 0.38 },
-    Attack2: { src: 'Sword_B', to: 1.15, impact: 0.24, stand: 0.45, yaw: 0.38 },
+    Attack: { src: 'Sword_A', to: 1.05, impact: 0.24, stand: 0.55, yaw: 0.38, bend: 0.35 },
+    Attack2: { src: 'Sword_B', to: 1.15, impact: 0.24, stand: 0.55, yaw: 0.38, bend: 0.35 },
     Attack3: { src: 'Sword_Attack', from: 0.1, to: 1.3, stand: 0.5, yaw: 0.5, torso: 0.8, bend: 0.4 },
     // Bulwark Charge: drive in behind the shield
     Cast: { src: 'Shield_Dash', impact: 0.45, stand: 0.55, bend: 0.3, yaw: 0.4 },
