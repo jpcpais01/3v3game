@@ -408,6 +408,7 @@ export class HeroView {
     a.paused = true;
     this.mixed = [];
     this.one = null;
+    this.prevOne = null;
     this.oneShotUntil = Infinity;
   }
 
@@ -438,11 +439,27 @@ export class HeroView {
     let scale = 1;
     if (impactIn !== undefined && impactIn > 0) scale = THREE.MathUtils.clamp((clip.duration * (clip.userData.impact as number)) / impactIn, 0.5, 3);
     else if (total) scale = THREE.MathUtils.clamp(clip.duration / total, 0.5, 3);
-    if (this.one && this.one.a !== a) this.one.a.stop();
-    a.reset().setEffectiveTimeScale(scale).setEffectiveWeight(0).play();
+    // quick strikes still ease in over a few frames: a 1-2 frame snap made arms jump 2-3 rad in one frame
+    const fadeIn = name === 'Attack' || name === 'Attack2' ? 0.11 : name === 'Hit' ? 0.08 : 0.14;
+    let act = a;
+    if (this.one) {
+      // the running one-shot cross-fades out under the new one instead of being cut off
+      if (this.prevOne && this.prevOne.a !== act) this.prevOne.a.stop();
+      if (this.one.a === act) {
+        // same clip again while it still shows: play a twin so the old one can fade out
+        let twin = this.twins.get(clip);
+        if (!twin) this.twins.set(clip, (twin = this.mixer.clipAction(clip.clone())));
+        act = twin === this.one.a ? a : twin;
+      }
+      this.prevOne = { a: this.one.a, w0: this.oneW, t0: this.time, dur: fadeIn * 1.4 };
+    }
+    if (this.prevOne?.a === act) {
+      this.prevOne.a.stop();
+      this.prevOne = null;
+    }
+    act.reset().setEffectiveTimeScale(scale).setEffectiveWeight(0).play();
     const dur = clip.duration / scale;
-    // snap into fast strikes, ease into big casts; the clips end on the stance so the fade-out is soft
-    this.one = { a, t0: this.time, end: name === 'Death' ? Infinity : this.time + dur, fadeIn: name === 'Attack' || name === 'Attack2' ? 0.05 : 0.09, fadeOut: Math.min(0.22, dur * 0.3), name };
+    this.one = { a: act, t0: this.time, end: name === 'Death' ? Infinity : this.time + dur, fadeIn, fadeOut: Math.min(0.22, dur * 0.3), name };
     this.oneShotUntil = name === 'Death' ? Infinity : this.time + dur;
   }
 
@@ -483,6 +500,10 @@ export class HeroView {
   private boneList: THREE.Bone[] = [];
   private mixed: THREE.Quaternion[] = [];
   private archery: Archery | null = null;
+  private oneW = 0;
+  private lastImpact = 0.6;
+  private prevOne: { a: THREE.AnimationAction; w0: number; t0: number; dur: number } | null = null;
+  private twins = new Map<THREE.AnimationClip, THREE.AnimationAction>();
   private aimTmp = new THREE.Vector3();
   private get shooting() {
     return !!this.one && !this.dead && (this.one.name === 'Attack' || this.one.name === 'Attack2' || this.one.name === 'Cast' || this.one.name === 'Special');
@@ -593,12 +614,25 @@ export class HeroView {
           oneW = 0;
         } else o.a.setEffectiveWeight(oneW);
       }
+      this.oneW = oneW;
+      let prevW = 0;
+      if (this.prevOne) {
+        const pr = this.prevOne;
+        const k = Math.min(1, (this.time - pr.t0) / pr.dur);
+        prevW = Math.min(pr.w0 * (1 - k * k * (3 - 2 * k)), 1 - oneW);
+        if (k >= 1 || prevW <= 0.001) {
+          pr.a.stop();
+          this.prevOne = null;
+          prevW = 0;
+        } else pr.a.setEffectiveWeight(prevW);
+      }
+      const restW = Math.max(0, 1 - oneW - prevW);
       const runTarget = this.loop === 'Run' ? 1 : this.loop === 'Idle' ? THREE.MathUtils.smoothstep(speed, 0.4, 1.4) : 0;
       const kw = 1 - Math.exp(-dt * 9);
       for (const n of LOOPS) {
         const goal = n === 'Run' ? runTarget : n === 'Idle' ? (this.loop === 'Idle' || this.loop === 'Run' ? 1 - runTarget : 0) : this.loop === n ? 1 : 0;
         this.loopW[n] += (goal - this.loopW[n]) * kw;
-        this.actions.get(n)?.setEffectiveWeight(this.loopW[n] * (1 - oneW));
+        this.actions.get(n)?.setEffectiveWeight(this.loopW[n] * restW);
       }
       // stride-matched run cadence
       const goalScale = THREE.MathUtils.clamp(speed / this.runRef, 0.75, 1.45);
@@ -729,7 +763,8 @@ export class HeroView {
       // Thunderhead: the arrow goes up into the storm
       if (o?.name === 'Special') tgt = this.aimTmp.set(this.group.position.x + Math.sin(this.yaw) * 3, this.height * 6, this.group.position.z + Math.cos(this.yaw) * 3);
       else if (!tgt) tgt = this.aimTmp.set(this.group.position.x + Math.sin(this.yaw) * 6, this.height * 0.6, this.group.position.z + Math.cos(this.yaw) * 6);
-      this.archery.update(this.shooting, p, o ? (o.a.getClip().userData.impact as number) : 0.6, tgt, this.height);
+      this.archery.update(this.shooting, p, o ? (o.a.getClip().userData.impact as number) : this.lastImpact, tgt, this.height, dt);
+      if (o) this.lastImpact = o.a.getClip().userData.impact as number;
     }
     // ── feet: planted on the floor while the body moves above them
     {

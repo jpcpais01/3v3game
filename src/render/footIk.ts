@@ -96,7 +96,9 @@ export class FootIK {
         const st = Math.min(1, l.step.t);
         const e = st * st * (3 - 2 * st);
         l.lock.copy(l.step.from).lerp(_B.set(_C.x, ground, _C.z), e);
-        l.lock.y = ground + Math.sin(Math.PI * st) * height * 0.06;
+        l.thigh.getWorldPosition(_A);
+        const legLen = _A.y - ground + l.ankleH; // ≈ standing leg length in world units
+        l.lock.y = ground + Math.sin(Math.PI * st) * Math.min(height * 0.06, Math.max(0, legLen) * 0.12);
         if (st >= 1) {
           l.step = null;
           l.lock.y = ground;
@@ -124,7 +126,9 @@ export class FootIK {
       if (l.w > 0.001) _T.lerp(l.lock, l.w);
       // knees track forward and a little outward over the toes (never knock-kneed)
       const out = i === 0 ? 1 : -1;
-      this.pole.set(fwd.x + Math.cos(yaw) * 0.35 * out, 0, fwd.z - Math.sin(yaw) * 0.35 * out);
+      // (+up: when a raised foot comes forward to hip height the forward pole lines up with the
+      // hip→ankle line and the knee flipped; the up part only matters then, it projects away when standing)
+      this.pole.set(fwd.x + Math.cos(yaw) * 0.35 * out, 0.5, fwd.z - Math.sin(yaw) * 0.35 * out);
       this.solve(l, _T, this.pole, this.weight);
       // planted feet lie flat on the floor
       const fw = l.w * this.weight;

@@ -40,10 +40,19 @@ function setWorldQuat(bone: THREE.Object3D, wq: THREE.Quaternion, w: number) {
 }
 
 /** Two-bone IK in world space: the end of `lower` reaches `target`, the middle joint bends toward `pole`. */
-export function solveTwoBone(upper: THREE.Object3D, lower: THREE.Object3D, end: THREE.Object3D, target: THREE.Vector3, pole: THREE.Vector3, weight: number) {
+export type ArmMemo = { u: THREE.Quaternion; f: THREE.Quaternion; ok: boolean };
+export function solveTwoBone(upper: THREE.Object3D, lower: THREE.Object3D, end: THREE.Object3D, target: THREE.Vector3, pole: THREE.Vector3, weight: number, memo?: ArmMemo) {
   if (weight <= 0.001) return;
   const t0 = upper.quaternion.clone();
   const s0 = lower.quaternion.clone();
+  if (memo?.ok) {
+    // swing from last frame's solved arm, not from the clip: every step is then a small rotation and the
+    // twist can't flip (the clip's arm and the drawn arm can point almost opposite ways, where the
+    // shortest-arc swing has no stable axis)
+    upper.quaternion.copy(memo.u);
+    lower.quaternion.copy(memo.f);
+    upper.updateMatrixWorld(true);
+  }
   upper.getWorldPosition(_a);
   lower.getWorldPosition(_b);
   end.getWorldPosition(_c);
@@ -62,16 +71,62 @@ export function solveTwoBone(upper: THREE.Object3D, lower: THREE.Object3D, end: 
   _bn.copy(_a).addScaledVector(_u, cosA * l1).addScaledVector(_p, sinA * l1);
   _q.setFromUnitVectors(_d.subVectors(_b, _a).normalize(), _c.subVectors(_bn, _a).normalize());
   rotateWorld(upper, _q);
+  // with a memo the solve always runs at full strength (callers blend the *targets* toward the clip);
+  // only the roll about each bone's own axis is pulled back toward the clip's as the layer fades
+  if (memo && weight < 0.999) {
+    upper.quaternion.copy(untwist(t0, upper.quaternion, lower.position, 1 - weight));
+    upper.updateMatrixWorld(true);
+  }
   lower.getWorldPosition(_b);
   end.getWorldPosition(_c);
   const tgt = _p.copy(_a).addScaledVector(_u, d);
   _q.setFromUnitVectors(_d.subVectors(_c, _b).normalize(), tgt.sub(_b).normalize());
   rotateWorld(lower, _q);
+  if (memo && weight < 0.999) {
+    lower.quaternion.copy(untwist(s0, lower.quaternion, end.position, 1 - weight));
+    lower.updateMatrixWorld(true);
+  }
+  if (memo) {
+    memo.u.copy(upper.quaternion);
+    memo.f.copy(lower.quaternion);
+    memo.ok = true;
+    return;
+  }
   if (weight < 0.999) {
     upper.quaternion.copy(t0.slerp(upper.quaternion, weight));
     lower.quaternion.copy(s0.slerp(lower.quaternion, weight));
     upper.updateMatrixWorld(true);
   }
+}
+
+/** `q` with fraction k of its roll about the bone axis (relative to `ref`) removed (swing-twist split). */
+function untwist(ref: THREE.Quaternion, q: THREE.Quaternion, childPos: THREE.Vector3, k: number) {
+  const ax = childPos.clone().normalize();
+  const rel = ref.clone().invert().multiply(q);
+  const proj = ax.multiplyScalar(rel.x * ax.x + rel.y * ax.y + rel.z * ax.z);
+  const tw = new THREE.Quaternion(proj.x, proj.y, proj.z, rel.w);
+  if (tw.lengthSq() < 1e-10) return q.clone();
+  tw.normalize();
+  const swing = rel.clone().multiply(tw.clone().invert());
+  // the split is unstable when the swing nears half a turn: correct less there
+  const sa = 2 * Math.acos(Math.min(1, Math.abs(swing.w)));
+  k *= 1 - THREE.MathUtils.smoothstep(sa, 1.7, 2.5);
+  const keep = new THREE.Quaternion().slerp(tw, 1 - k); // identity → twist
+  return ref.clone().multiply(swing).multiply(keep);
+}
+
+/**
+ * Blend a hand target from `a` to `b` on an arc around the shoulder (direction slerp, distance lerp):
+ * a straight-line blend from the cheek down to the hip swept past the shoulder joint and whipped the arm.
+ */
+function arcLerp(shoulder: THREE.Vector3, a: THREE.Vector3, b: THREE.Vector3, t: number) {
+  const da = a.clone().sub(shoulder);
+  const db = b.clone().sub(shoulder);
+  const la = da.length(), lb = db.length();
+  if (la < 1e-5 || lb < 1e-5) return a.clone().lerp(b, t);
+  const q = new THREE.Quaternion().setFromUnitVectors(da.divideScalar(la), db.clone().divideScalar(lb));
+  const dir = da.applyQuaternion(new THREE.Quaternion().slerp(q, t));
+  return shoulder.clone().addScaledVector(dir, la + (lb - la) * t);
 }
 
 const sstep = (a: number, b: number, x: number) => {
@@ -84,6 +139,13 @@ export class Archery {
   /** smoothed layer weight (so interrupted shots blend out instead of snapping) */
   private w = 0;
   private hold = 0;
+  private lastP = 1;
+  private memoL: ArmMemo = { u: new THREE.Quaternion(), f: new THREE.Quaternion(), ok: false };
+  private memoR: ArmMemo = { u: new THREE.Quaternion(), f: new THREE.Quaternion(), ok: false };
+  private lastT = new THREE.Vector3();
+  private smoothed = false;
+  private bowS = new THREE.Vector3();
+  private nockS = new THREE.Vector3();
   private stance = 0;
   private armLen: number;
   private aim = new THREE.Vector3();
@@ -150,23 +212,57 @@ export class Archery {
   /** shape of the shot over time, set by update() each frame (0 while idle) */
   private shape = 0;
 
+  /** Unit direction from the shoulder-hand line out to the elbow, as the animation has it. */
+  private elbowDir(side: 'L' | 'R') {
+    const b = this.bones;
+    const a = b['upperArm.' + side].getWorldPosition(new THREE.Vector3());
+    const e = b['foreArm.' + side].getWorldPosition(new THREE.Vector3());
+    const h = b['hand.' + side].getWorldPosition(new THREE.Vector3());
+    const len = a.distanceTo(e) + e.distanceTo(h);
+    const u = h.sub(a).normalize();
+    const d = e.sub(a);
+    d.addScaledVector(u, -d.dot(u));
+    // unnormalised: a nearly straight arm's elbow offset is tiny and its direction is noise, so it
+    // only counts in proportion to how bent the arm is (full say at an offset of 12% of the arm)
+    d.divideScalar(Math.max(1e-6, len * 0.12));
+    if (d.length() > 1) d.normalize();
+    return d;
+  }
+
   /** Arms, hands and arrow, after the body (and its world matrices) is final. */
-  update(active: boolean, p: number, impact: number, target: THREE.Vector3 | null, scale: number) {
+  update(active: boolean, p: number, impact: number, target: THREE.Vector3 | null, scale: number, dt = 1 / 60) {
     const b = this.bones;
     const i = impact;
-    // phases: raise and nock → draw → hold/aim → release → follow-through → recover
+    // phases: raise and nock → draw → hold/aim → release → follow-through, then the arms ease down over
+    // ~0.3 s of real time after the clip (squeezing the recovery into the clip's last frames flipped the arm)
+    if (active) {
+      this.lastP = p;
+      if (target) this.lastT.copy(target);
+    } else {
+      p = this.lastP;
+      if (target) target = this.lastT; // keep aiming where the shot went while the arms come down
+    }
     const raise = sstep(0, i * 0.35, p);
-    const recover = 1 - sstep(Math.min(0.98, i + (1 - i) * 0.45), 1, p);
-    this.shape = active ? raise * recover : 0;
-    const w = this.w * this.shape;
+    const raw = active ? raise : 0;
+    this.shape = raw >= this.shape ? raw : Math.max(raw, this.shape - dt / 0.36);
+    const w = this.w * sstep(0, 1, this.shape);
     if (w < 0.002 || !target) {
       this.arrow.visible = false;
+      this.smoothed = false;
+      this.memoL.ok = this.memoR.ok = false;
       return;
     }
     const draw = sstep(i * 0.25, i * 0.82, p);
     const released = p >= i;
     const after = released ? sstep(i, Math.min(1, i + 0.07), p) : 0;
     this.root.updateMatrixWorld(true);
+    // where the animation alone puts each hand and elbow: the IK targets blend toward these as the shot
+    // fades, so the arms meet the clip in position space (blending rotations ~180° apart flipped the arm)
+    const animHandL = b['hand.L'].getWorldPosition(new THREE.Vector3());
+    const animHandR = b['hand.R'].getWorldPosition(new THREE.Vector3());
+    const animPoleL = this.elbowDir('L');
+    const animPoleR = this.elbowDir('R');
+    const sw = w; // targets carry the blend; this only sets how much of the clip's arm roll is kept
     const sL = b['upperArm.L'].getWorldPosition(new THREE.Vector3());
     const headP = b['head'].getWorldPosition(new THREE.Vector3());
     const L = this.armLen * scale;
@@ -182,7 +278,14 @@ export class Archery {
     this.bowHand.copy(sL).addScaledVector(this.aim, L * 0.95 * (0.55 + 0.45 * raise));
     this.bowHand.y -= L * 0.06 * after;
     const bowPole = new THREE.Vector3().copy(UP).multiplyScalar(-1).addScaledVector(side, 0.5);
-    solveTwoBone(b['upperArm.L'], b['foreArm.L'], b['hand.L'], this.bowHand, bowPole, w);
+    // smoothed hand targets: back-to-back shots and the release snap stay continuous
+    const ks = 1 - Math.exp(-dt * 24);
+    if (!this.smoothed) this.bowS.copy(this.bowHand);
+    else this.bowS.lerp(this.bowHand, ks);
+    const bowT = arcLerp(sL, animHandL, this.bowS, w);
+    const back = this.aim.clone().multiplyScalar(-0.25).addScaledVector(UP, -0.1);
+    bowPole.normalize().multiplyScalar(w).addScaledVector(animPoleL, 1 - w).addScaledVector(back, 1 - w);
+    solveTwoBone(b['upperArm.L'], b['foreArm.L'], b['hand.L'], bowT, bowPole, sw, this.memoL);
     // bow upright: the hand's long axis (+X) along the aim, its thumb axis (+Z) up, canted a little
     {
       const X = this.aim.clone();
@@ -200,9 +303,20 @@ export class Archery {
     anchor.addScaledVector(side, -L * 0.06);
     const nockAt = new THREE.Vector3().copy(this.bowHand).addScaledVector(this.aim, -L * 0.12);
     this.nock.copy(nockAt).lerp(anchor, draw);
-    if (released) this.nock.addScaledVector(this.aim, -L * 0.22 * after).addScaledVector(side, -L * 0.12 * after).addScaledVector(UP, L * 0.05 * after);
+    // release: the string hand flies back and out past the cheek. Moving it straight back folded the arm
+    // onto the shoulder and the elbow IK flipped (a 2 rad forearm pop in one frame), so it goes out more
+    // than back, over a few frames
+    if (released) {
+      const rel = sstep(i, Math.min(1, i + 0.16), p);
+      this.nock.addScaledVector(this.aim, -L * 0.1 * rel).addScaledVector(side, -L * 0.22 * rel).addScaledVector(UP, L * 0.04 * rel);
+    }
     const strPole = new THREE.Vector3().copy(this.aim).multiplyScalar(-1).addScaledVector(side, -0.6).addScaledVector(UP, 0.25 + 0.35 * draw);
-    solveTwoBone(b['upperArm.R'], b['foreArm.R'], b['hand.R'], this.nock, strPole, w);
+    if (!this.smoothed) this.nockS.copy(this.nock);
+    else this.nockS.lerp(this.nock, ks);
+    this.smoothed = true;
+    const strT = arcLerp(b['upperArm.R'].getWorldPosition(new THREE.Vector3()), animHandR, this.nockS, w);
+    strPole.normalize().multiplyScalar(w).addScaledVector(animPoleR, 1 - w).addScaledVector(back, 1 - w);
+    solveTwoBone(b['upperArm.R'], b['foreArm.R'], b['hand.R'], strT, strPole, sw, this.memoR);
     // string fingers open on the release
     const fr = b['fingers.R'];
     if (fr && released) fr.rotation.z *= 1 - 0.75 * after;
