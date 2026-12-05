@@ -36,7 +36,10 @@
           ]
         }
       ],
-      "height": 2.65
+      "height": 2.65,
+      "landmarks": {
+        "crotchY": 0.4
+      }
     },
     "cinderra": {
       "file": "cinderra.glb",
@@ -48,7 +51,10 @@
           "grip": 0.4
         }
       ],
-      "height": 2.05
+      "height": 2.05,
+      "landmarks": {
+        "crotchY": 0.4
+      }
     },
     "nyx": {
       "file": "nyx.glb",
@@ -67,7 +73,10 @@
           "mirror": true
         }
       ],
-      "height": 1.95
+      "height": 1.95,
+      "landmarks": {
+        "crotchY": 0.46
+      }
     },
     "lyra": {
       "file": "lyra.glb",
@@ -80,7 +89,10 @@
           "roll": 180
         }
       ],
-      "height": 2.0
+      "height": 2.0,
+      "landmarks": {
+        "crotchY": 0.44
+      }
     },
     "sylvara": {
       "file": "sylvara.glb",
@@ -92,7 +104,10 @@
           "grip": 0.38
         }
       ],
-      "height": 2.0
+      "height": 2.0,
+      "landmarks": {
+        "crotchY": 0.38
+      }
     }
   },
   "map": {
