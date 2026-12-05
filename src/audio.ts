@@ -156,6 +156,17 @@ const R: Record<string, Recipe> = {
     tone(c, o, t, 0.9, 0.25 * v, 'sawtooth', 196, 196, 0.01);
     nz(c, o, t, 0.9, 0.5 * v, 'lowpass', 3000, 100, 0.7);
   },
+  // announcer-style stab for First Blood / multi-kills: rising brass fifth + shimmer
+  callout: (c, o, t, v) => {
+    [196, 294, 392].forEach((f, i) => tone(c, o, t + i * 0.035, 0.55, 0.12 * v, 'sawtooth', f, f * 1.01, 0.01));
+    tone(c, o, t + 0.1, 0.5, 0.1 * v, 'triangle', 784, 1568, 0.02);
+    nz(c, o, t, 0.45, 0.25 * v, 'highpass', 4000, 9000, 0.7, 0.02);
+  },
+  // short bright chime when someone falls
+  kill: (c, o, t, v) => {
+    tone(c, o, t, 0.35, 0.12 * v, 'triangle', 988, 988, 0.005);
+    tone(c, o, t + 0.06, 0.4, 0.1 * v, 'triangle', 1318, 1318, 0.005);
+  },
   victory: (c, o, t, v) => {
     [523, 659, 784, 1047].forEach((f, i) => tone(c, o, t + i * 0.12, 0.6, 0.18 * v, 'triangle', f, f, 0.01));
   },
