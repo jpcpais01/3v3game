@@ -148,7 +148,7 @@ export async function devtest() {
       v.faceAngle(a + Math.PI / 2);
       v.playLoop('Run');
     } else {
-      if (t >= 4.2) v.faceAngle(0);
+      if (t >= 4.2) v.faceAngle((window as any).__labFace ?? 0);
       v.playLoop('Idle');
     }
     once('a1', 4.8, () => v.playOnce('Attack', 0.42));
