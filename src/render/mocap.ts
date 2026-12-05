@@ -86,9 +86,9 @@ const STYLE_MOCAP: Record<AnimStyle, Partial<Record<string, Use>>> = {
     Run: { src: 'Jog', stand: 0.2, bend: 0.45 },
     Attack: { src: 'Sword_A', to: 1.05, impact: 0.24, stand: 0.45, yaw: 0.38 },
     Attack2: { src: 'Sword_B', to: 1.15, impact: 0.24, stand: 0.45, yaw: 0.38 },
-    Attack3: { src: 'Sword_Attack', from: 0.1, to: 1.3, stand: 0.45, yaw: 0.5, torso: 0.8 },
+    Attack3: { src: 'Sword_Attack', from: 0.1, to: 1.3, stand: 0.5, yaw: 0.5, torso: 0.8, bend: 0.4 },
     // Bulwark Charge: drive in behind the shield
-    Cast: { src: 'Shield_Dash', impact: 0.45, stand: 0.5, bend: 0.6, yaw: 0.4 },
+    Cast: { src: 'Shield_Dash', impact: 0.45, stand: 0.55, bend: 0.3, yaw: 0.4 },
     Hit: { src: 'Hit_Chest', rate: 0.8, stand: 0.6 },
     Death: { src: 'Death', stand: 0, bend: 1, drop: 1, head: 1 },
     Death2: { src: 'Death', stand: 0, bend: 1, drop: 1, head: 1, mirror: true, rate: 0.9 },
@@ -110,7 +110,9 @@ const STYLE_MOCAP: Record<AnimStyle, Partial<Record<string, Use>>> = {
     Run: { src: 'Sprint', stand: 0.15, bend: 0.5 },
     Attack: { src: 'Sword_B', to: 1.15, impact: 0.24, stand: 0.6, torso: 0.6, yaw: 0.45, rate: 1.15 },
     Attack2: { src: 'Sword_A', to: 1.05, impact: 0.24, mirror: true, stand: 0.6, torso: 0.6, yaw: 0.45, rate: 1.15 },
-    Attack3: { src: 'Sword_Attack', from: 0.1, to: 1.3, mirror: true, stand: 0.6, torso: 0.55, yaw: 0.45, rate: 1.1 },
+    // a tight dagger hook and a straight stab (the wide Sword_Attack wind-up read as a T-pose on her)
+    Attack3: { src: 'Melee_Hook', mirror: true, impact: 0.4, stand: 0.6, torso: 0.6, yaw: 0.45, rate: 1.05 },
+    Attack4: { src: 'Punch_Cross', impact: 0.38, stand: 0.6, torso: 0.6, yaw: 0.45 },
     Cast: { src: 'Sword_Dash', impact: 0.3, stand: 0.5, torso: 0.7, yaw: 0.45 },
     Hit: { src: 'Hit_Chest', rate: 0.8, stand: 0.6 },
     Death: { src: 'Death', stand: 0, bend: 1, drop: 1, head: 1 },
@@ -135,7 +137,7 @@ const STYLE_MOCAP: Record<AnimStyle, Partial<Record<string, Use>>> = {
 };
 
 /** Extra clips some styles add on top of the hand-authored set (cloned from this base clip). */
-const EXTRA: Record<string, string> = { Attack3: 'Attack', Death2: 'Death' };
+const EXTRA: Record<string, string> = { Attack3: 'Attack', Attack4: 'Attack', Death2: 'Death' };
 
 const LOOPS = new Set(['Idle', 'Run', 'Victory']);
 const TORSO = new Set<BoneName>(['hips', 'spine', 'chest']);
