@@ -111,6 +111,75 @@ export class Arena {
     }
     // the Skyforge gets real basalt hex tiles over its square forge grid
     this.buildBoard(!!custom && !(forge && map!.board === 'tiles'));
+    if (forge && map!.floorFill) this.buildHexFloor(map!.floorFill);
+  }
+
+  /**
+   * Paves a rectangle around the board with decorative hex tiles on the same lattice,
+   * clipped cleanly where they meet the edges, over a dark base slab.
+   */
+  private buildHexFloor([x0, x1, z0, z1]: [number, number, number, number]) {
+    const slab = new THREE.Mesh(new THREE.PlaneGeometry(x1 - x0, z1 - z0), new THREE.MeshStandardMaterial({ color: '#17151c', roughness: 0.95 }));
+    slab.rotation.x = -Math.PI / 2;
+    slab.position.set((x0 + x1) / 2, -0.01, (z0 + z1) / 2);
+    slab.receiveShadow = true;
+    this.root.add(slab);
+    const inset = 0.07;
+    const rx0 = x0 + inset, rx1 = x1 - inset, rz0 = z0 + inset, rz1 = z1 - inset;
+    const r = HEX_SIZE * 0.9;
+    const geos: THREE.BufferGeometry[] = [];
+    const rnd = srand(77);
+    const col = new THREE.Color();
+    for (let row = -8; row < ROWS + 8; row++)
+      for (let c = -8; c < COLS + 8; c++) {
+        if (row >= 0 && row < ROWS && c >= 0 && c < COLS) continue; // the real board cells
+        const w = hexToWorld(c, row);
+        let poly: [number, number][] = [];
+        for (let i = 0; i < 6; i++) {
+          const a = Math.PI / 6 + (i * Math.PI) / 3;
+          // shape space: (x, y) where world z = -y after the rotation below
+          poly.push([w.x + Math.cos(a) * r, -w.z + Math.sin(a) * r]);
+        }
+        // clip against the rectangle (Sutherland–Hodgman), in shape space
+        const clip = (keep: (p: [number, number]) => boolean, cut: (a: [number, number], b: [number, number]) => [number, number]) => {
+          const out: [number, number][] = [];
+          for (let i = 0; i < poly.length; i++) {
+            const a = poly[i], b = poly[(i + 1) % poly.length];
+            const ka = keep(a), kb = keep(b);
+            if (ka) out.push(a);
+            if (ka !== kb) out.push(cut(a, b));
+          }
+          poly = out;
+        };
+        const atX = (x: number) => (a: [number, number], b: [number, number]): [number, number] => [x, a[1] + ((b[1] - a[1]) * (x - a[0])) / (b[0] - a[0])];
+        const atY = (y: number) => (a: [number, number], b: [number, number]): [number, number] => [a[0] + ((b[0] - a[0]) * (y - a[1])) / (b[1] - a[1]), y];
+        clip((p) => p[0] >= rx0, atX(rx0));
+        if (poly.length) clip((p) => p[0] <= rx1, atX(rx1));
+        if (poly.length) clip((p) => p[1] >= -rz1, atY(-rz1));
+        if (poly.length) clip((p) => p[1] <= -rz0, atY(-rz0));
+        if (poly.length < 3) continue;
+        let area = 0;
+        for (let i = 0; i < poly.length; i++) area += poly[i][0] * poly[(i + 1) % poly.length][1] - poly[(i + 1) % poly.length][0] * poly[i][1];
+        if (Math.abs(area / 2) < 0.12) continue; // slivers
+        const shape = new THREE.Shape(poly.map(([x, y]) => new THREE.Vector2(x - w.x, y + w.z)));
+        const bevel = Math.min(0.06, Math.sqrt(Math.abs(area / 2)) * 0.05);
+        const g = new THREE.ExtrudeGeometry(shape, { depth: 0.12, bevelEnabled: true, bevelSize: bevel, bevelThickness: 0.05, bevelSegments: 2, curveSegments: 1 });
+        g.rotateX(-Math.PI / 2);
+        scaleUV(g, 0.2);
+        g.translate(w.x, 0.02 + (rnd() - 0.5) * 0.03, w.z);
+        col.set('#4c4953').multiplyScalar(0.85 + rnd() * 0.2);
+        const cc = new Float32Array(g.attributes.position.count * 3);
+        for (let i = 0; i < cc.length; i += 3) cc.set([col.r, col.g, col.b], i);
+        g.setAttribute('color', new THREE.BufferAttribute(cc, 3));
+        geos.push(g);
+      }
+    if (!geos.length) return;
+    const mat = this.stoneMat('#ffffff', 1, 0.95);
+    mat.vertexColors = true;
+    mat.normalScale.set(0.55, 0.55);
+    const floor = new THREE.Mesh(mergeGeometries(geos), mat);
+    floor.receiveShadow = true;
+    this.root.add(floor);
   }
 
   // ─────────────────────────────── water ───────────────────────────────

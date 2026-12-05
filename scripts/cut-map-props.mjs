@@ -6,6 +6,7 @@
  *   node scripts/cut-map-props.mjs <map.glb> <out.glb> <boxes.json>
  *
  * boxes.json: [{ "name": "gate_back", "x0": -0.2, "x1": 0.2, "z0": -0.95, "z1": -0.7, "y0": 0.235 }, ...]
+ * optional per box: "capFrom": "highest" to texture the hole cap from the top of its rim
  * in the map's own units (as exported, before the manifest scale).
  * Every triangle whose centre lies inside a box and above its y0 (the ground
  * level there) is removed. Fragments left floating are dropped, and each hole
@@ -137,9 +138,11 @@ for (const start of next.keys()) {
   let cx = 0, cz = 0, cy = 9;
   for (const v of loop) { cx += P[v * 3]; cz += P[v * 3 + 2]; cy = Math.min(cy, P[v * 3 + 1]); }
   cx /= loop.length; cz /= loop.length;
-  // texture: every patch vertex reuses the UV of one ground vertex on the loop (a uniform ground colour, no smearing)
+  // texture: every patch vertex reuses the UV of one ground vertex on the loop (a uniform ground colour, no smearing).
+  // "capFrom": "highest" picks the top of the rim instead of its lowest point (avoids lava channels)
+  const bx = boxes[inBox(loop[0])] ?? {};
   let best = loop[0];
-  for (const v of loop) if (P[v * 3 + 1] < P[best * 3 + 1]) best = v;
+  for (const v of loop) if (bx.capFrom === 'highest' ? P[v * 3 + 1] > P[best * 3 + 1] : P[v * 3 + 1] < P[best * 3 + 1]) best = v;
   const u0 = UV[best * 2], v0 = UV[best * 2 + 1];
   const c = base++;
   newPos.push(cx, cy, cz); newUV.push(u0, v0); newNrm.push(0, 1, 0);

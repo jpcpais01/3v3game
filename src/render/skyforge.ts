@@ -244,6 +244,8 @@ export class Skyforge {
         const { holder, inner, bb } = place(src, h);
         const base = toWorld(p.pos);
         holder.position.copy(base);
+        // sink root flares and uneven bases into the ground so nothing looks perched
+        holder.position.y -= h * (p.sink ?? (kind === 'tree' ? 0.09 : 0.015));
         holder.rotation.y = THREE.MathUtils.degToRad((p.rotY ?? 0) + (kind === 'gate' ? 0 : (rnd() - 0.5) * 16));
         if (p.mirror) holder.scale.x = -1;
         const phase = rnd() * 6.28;

@@ -351,7 +351,13 @@
           }
         ],
         "glow": true
-      }
+      },
+      "floorFill": [
+        -5.62,
+        5.62,
+        -6.84,
+        6.72
+      ]
     }
   },
   "defaultMap": "skyforge"
