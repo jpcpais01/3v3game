@@ -163,6 +163,13 @@ export async function devtest() {
       v.update(dt);
       return;
     }
+    if ((window as any).__labMode === 'land') {
+      v.playLoop('Idle');
+      once('l1', 0.3, () => v.land());
+      once('l2', 2.2, () => v.land(1.4));
+      v.update(dt);
+      return;
+    }
     if ((window as any).__labMode === 'flourish') {
       v.playLoop('Idle');
       once('f', 0.3, () => v.playOnce('Flourish'));
