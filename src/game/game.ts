@@ -354,19 +354,68 @@ export class Game {
     }
   }
 
-  private showCodex() {
+  /** Hero inspector: the camera flies to the hero in the line-up, details below. */
+  private showCodex(start?: HeroId) {
     this.clearLayer();
+    if (!this.showcase.length) this.setShowcase(true);
+    const ids = this.showcase.map((v) => v.id);
+    let idx = Math.max(0, ids.indexOf(start ?? ((localStorage.getItem('3v3.fav') as HeroId) || ids[0])));
     const s = document.createElement('div');
-    s.className = 'codex-screen';
-    s.innerHTML = `<div class="codex-head"><button class="icon-btn" data-a="back">${ICON.back}</button><h2>Heroes</h2></div>
-      <div class="codex">${HERO_IDS.map((id) => this.cardHTML(id, '', true)).join('')}</div>`;
+    s.className = 'inspect';
+    this.layer.appendChild(s);
+    const render = (dir = 0) => {
+      const id = ids[idx];
+      const h = HEROES[id];
+      localStorage.setItem('3v3.fav', id);
+      this.showcase.forEach((v) => (v.group.visible = v.id === id));
+      const view = this.showcase[idx];
+      const p = view.group.position;
+      view.faceAngle(0.25);
+      if (!view.acting) view.playOnce('Cast');
+      this.engine.setYaw(0);
+      this.engine.setShot(4, new THREE.Vector3(p.x, -0.55, p.z));
+      this.engine.setZoom(0.44);
+      s.style.setProperty('--c', h.color);
+      s.innerHTML = `<div class="codex-head"><button class="icon-btn" data-a="back">${ICON.back}</button><h2>Heroes</h2></div>
+        <div class="inspect-glow"></div>
+        <button class="icon-btn nav prev" data-a="prev">${ICON.back}</button>
+        <button class="icon-btn nav next" data-a="next">${ICON.back}</button>
+        <div class="inspect-panel ${dir < 0 ? 'from-l' : dir > 0 ? 'from-r' : ''}">
+          <div class="picker">${ids.map((x, i) => `<button class="pick ${i === idx ? 'on' : ''}" data-i="${i}" style="--c:${HEROES[x].color}"><img src="${this.portraits[x]}" alt="${HEROES[x].name}" /></button>`).join('')}</div>
+          <div class="inspect-title"><span class="tag">${ICON[h.role]}${h.role}</span><h3>${h.name}</h3><div class="title">${h.title}</div></div>
+          <div class="inspect-body">${this.heroDetailHTML(id)}</div>
+        </div>`;
+    };
+    render();
     s.addEventListener('click', (e) => {
       const t = e.target as HTMLElement;
-      if (t.closest('[data-a="back"]')) return this.showMenu();
-      const card = t.closest('[data-hero]');
-      if (card) this.showSheet(card.getAttribute('data-hero') as HeroId);
+      const a = t.closest('[data-a]')?.getAttribute('data-a');
+      if (a === 'back') {
+        this.showcase.forEach((v) => (v.group.visible = true));
+        return this.showMenu();
+      }
+      const pick = t.closest<HTMLElement>('[data-i]');
+      if (a === 'prev' || a === 'next' || pick) {
+        const old = idx;
+        idx = pick ? +pick.dataset.i! : (idx + (a === 'next' ? 1 : -1) + ids.length) % ids.length;
+        if (idx !== old) {
+          sfx.play('pick');
+          render(a === 'prev' || (pick && idx < old) ? -1 : 1);
+        }
+      }
     });
-    this.layer.appendChild(s);
+    // swipe between heroes on the 3D part
+    let sx = 0;
+    s.addEventListener('pointerdown', (e) => (sx = e.clientX));
+    s.addEventListener('pointerup', (e) => {
+      if ((e.target as HTMLElement).closest('.inspect-panel')) return;
+      const dx = e.clientX - sx;
+      if (Math.abs(dx) > 50) {
+        idx = (idx + (dx < 0 ? 1 : -1) + ids.length) % ids.length;
+        sfx.play('pick');
+        render(dx < 0 ? 1 : -1);
+      }
+    });
   }
 
   private cardHTML(id: HeroId, extra = '', big = false) {
@@ -379,19 +428,12 @@ export class Game {
     </div>`;
   }
 
-  showSheet(id: HeroId) {
+  private heroDetailHTML(id: HeroId) {
     const h = HEROES[id];
-    const wrap = document.createElement('div');
-    wrap.className = 'sheet-wrap';
-    localStorage.setItem('3v3.fav', id);
     const skill = (k: string, glyph: string, color: string, name: string, desc: string, meta = '') =>
       `<div class="skill" style="--k:${color}"><span class="badge"><b>${glyph}</b></span><div class="k">${k}${meta ? ` · ${meta}` : ''}</div><div class="n">${esc(name)}</div><div class="d">${esc(desc)}</div></div>`;
     const MAX: Partial<Record<string, number>> = { health: 1300, might: 100, arcana: 150, guard: 70, ward: 60, tempo: 1.1, reach: 6, stride: 3.6, haste: 30, precision: 0.4 };
-    wrap.innerHTML = `<div class="sheet" style="--c:${h.color}">
-      <button class="icon-btn close" data-a="close">${ICON.close}</button>
-      <div class="sheet-head"><img class="splash" src="${this.portraits[id]}" alt="" /><div class="txt">
-        <h3>${h.name}</h3><div class="title">${h.title}</div><span class="tag">${ICON[h.role]}${h.role}</span></div></div>
-      <div class="lore">${esc(h.lore)}</div>
+    return `<div class="lore">${esc(h.lore)}</div>
       <div class="stats">${STAT_LABELS.map(([k, label, f]) => `<div class="stat"><span>${label}</span><b>${f(h.stats[k])}</b><div class="meter"><i style="transform:scaleX(${Math.min(1, h.stats[k] / (MAX[k] ?? 1))})"></i></div></div>`).join('')}</div>
       <div class="skills">
         ${skill('Passive', 'P', '#9fd8ff', h.passive.name, h.passive.desc)}
@@ -399,7 +441,19 @@ export class Game {
         ${skill('Ability', 'Q', '#7dff9a', h.ability.name, h.ability.desc, `${h.ability.cd}s cooldown`)}
         ${skill('Special', 'R', '#ffd36a', h.special.name, h.special.desc, `${h.surgeMax} Surge`)}
       </div>
-      <div class="glossary"><b>Might</b> powers physical hits, <b>Arcana</b> powers spells. <b>Guard</b> and <b>Ward</b> reduce physical and magic damage. <b>Haste</b> shortens cooldowns, <b>Tempo</b> is attacks per second, <b>Reach</b> is attack range. <b>Surge</b> fills as heroes attack and take damage; when full they unleash their Special.</div>
+      <div class="glossary"><b>Might</b> powers physical hits, <b>Arcana</b> powers spells. <b>Guard</b> and <b>Ward</b> reduce physical and magic damage. <b>Haste</b> shortens cooldowns, <b>Tempo</b> is attacks per second, <b>Reach</b> is attack range. <b>Surge</b> fills as heroes attack and take damage; when full they unleash their Special.</div>`;
+  }
+
+  showSheet(id: HeroId) {
+    const h = HEROES[id];
+    const wrap = document.createElement('div');
+    wrap.className = 'sheet-wrap';
+    localStorage.setItem('3v3.fav', id);
+    wrap.innerHTML = `<div class="sheet" style="--c:${h.color}">
+      <button class="icon-btn close" data-a="close">${ICON.close}</button>
+      <div class="sheet-head"><img class="splash" src="${this.portraits[id]}" alt="" /><div class="txt">
+        <h3>${h.name}</h3><div class="title">${h.title}</div><span class="tag">${ICON[h.role]}${h.role}</span></div></div>
+      ${this.heroDetailHTML(id)}
     </div>`;
     wrap.addEventListener('click', (e) => {
       const t = e.target as HTMLElement;
