@@ -27,6 +27,7 @@ import type { HeroId, Placement, Team } from '../sim/types';
 import { sfx } from '../audio';
 import type { Unit } from '../sim/battle';
 import { ICON } from '../ui/icons';
+import { countUp, crestSVG, motes } from '../ui/hudParts';
 
 const SHEEN = '<span class="sheen"></span>';
 
@@ -902,7 +903,7 @@ export class Game {
       if (!this.battle) return;
       const f = document.createElement('div');
       f.className = 'banner';
-      f.innerHTML = `<div class="fight-text">FIGHT!</div>`;
+      f.innerHTML = `<div class="fight-wrap"><div class="fight-text">FIGHT!</div></div>`;
       this.hud.appendChild(f);
       setTimeout(() => f.remove(), 950);
       sfx.play('fight');
@@ -928,8 +929,9 @@ export class Game {
         sfx.play('click');
       }
     });
+    top.querySelector('.score')?.insertAdjacentHTML('beforeend', '<div class="tug passthrough"><i class="a"></i><i class="b"></i></div>');
     this.layer.appendChild(top);
-    // team rosters: live health and surge for all six heroes
+    // team rosters: live health and surge for every hero
     const roster = document.createElement('div');
     roster.className = 'roster passthrough';
     this.layer.appendChild(roster);
@@ -938,7 +940,8 @@ export class Game {
     const vs = document.createElement('div');
     vs.className = 'banner';
     const icons = (p: Placement[]) => p.map((x) => `<img style="--c:${HEROES[x.hero].color}" src="${this.portraits[x.hero]}" />`).join('');
-    vs.innerHTML = `<div class="vs"><div class="team l">${icons(mine)}</div><div class="x">VS</div><div class="team r">${icons(opp)}</div></div>`;
+    const m = this.match!;
+    vs.innerHTML = `<div class="vs"><div class="team l"><div class="nm"><small>You</small>${esc(m.myName)}</div>${icons(mine)}</div><div class="x">VS</div><div class="team r"><div class="nm"><small>Opponent</small>${esc(m.oppName)}</div>${icons(opp)}</div></div>`;
     this.hud.appendChild(vs);
     setTimeout(() => vs.remove(), 2000);
   }
@@ -990,23 +993,46 @@ export class Game {
     if (!el || !b || !m || !el.isConnected) return;
     if (!this.rosterBuilt) {
       this.rosterBuilt = true;
-      const unit = (u: Unit) => `<div class="unit" data-uid="${u.uid}"><div class="face" style="--c:${u.def.color}"><img src="${this.portraits[u.def.id]}" alt="" /></div><div class="bars"><i></i></div><div class="sbar"><i></i></div></div>`;
+      const unit = (u: Unit) => `<div class="unit" data-uid="${u.uid}"><div class="face" style="--c:${u.def.color}"><img src="${this.portraits[u.def.id]}" alt="" /><i class="flash"></i></div><div class="bars"><i></i></div><div class="sbar"><i></i></div></div>`;
       const mine = b.battle.units.filter((u) => u.team === m.myTeam);
       const theirs = b.battle.units.filter((u) => u.team !== m.myTeam);
-      el.innerHTML = `<div class="team ally">${mine.map(unit).join('')}</div><div class="team enemy">${theirs.map(unit).join('')}</div>`;
+      const cols = (n: number) => Math.min(5, Math.max(1, n));
+      el.innerHTML = `<div class="team ally" style="--cols:${cols(mine.length)}">${mine.map(unit).join('')}</div><div class="team enemy" style="--cols:${cols(theirs.length)}">${theirs.map(unit).join('')}</div>`;
+      this.rosterHp.clear();
+      this.tugEl = this.layer.querySelector('.tug');
     }
     this.rosterAcc++;
     if (this.rosterAcc % 3) return;
+    let hpA = 0;
+    let hpB = 0;
     for (const u of b.battle.units) {
+      if (u.team === m.myTeam) hpA += Math.max(0, u.hp);
+      else hpB += Math.max(0, u.hp);
       const n = el.querySelector<HTMLElement>(`[data-uid="${u.uid}"]`);
       if (!n) continue;
+      const prev = this.rosterHp.get(u.uid) ?? u.hp;
+      this.rosterHp.set(u.uid, u.hp);
+      if (u.hp < prev - u.maxHp * 0.04 && u.alive) {
+        n.classList.remove('hit');
+        void n.offsetWidth;
+        n.classList.add('hit');
+      }
       (n.querySelector('.bars i') as HTMLElement).style.transform = `scaleX(${Math.max(0, u.hp / u.maxHp)})`;
       const sb = n.querySelector('.sbar i') as HTMLElement;
+      const full = u.surge >= u.def.surgeMax;
       sb.style.transform = `scaleX(${Math.min(1, u.surge / u.def.surgeMax)})`;
-      sb.classList.toggle('full', u.surge >= u.def.surgeMax);
+      sb.classList.toggle('full', full);
+      n.classList.toggle('ready', full && u.alive);
       n.classList.toggle('dead', !u.alive);
     }
+    if (this.tugEl) {
+      const tot = hpA + hpB || 1;
+      (this.tugEl.children[0] as HTMLElement).style.flexGrow = String(hpA / tot);
+      (this.tugEl.children[1] as HTMLElement).style.flexGrow = String(hpB / tot);
+    }
   }
+  private rosterHp = new Map<number, number>();
+  private tugEl: HTMLElement | null = null;
 
   private kills = { n: 0, streak: new Map<number, { c: number; at: number }>() };
   /** Kill feed above the roster, plus First Blood / Double Kill callouts. */
@@ -1045,11 +1071,11 @@ export class Game {
       const ally = killer.team === m.myTeam;
       const c = document.createElement('div');
       c.className = `callout ${ally ? 'ally' : 'enemy'} passthrough`;
-      c.innerHTML = `<b>${call}</b><small>${killer.def.name}</small>`;
+      c.innerHTML = `<div class="co-band"><span class="co-glow"></span><span class="co-face" style="--c:${killer.def.color}"><span><img src="${this.portraits[killer.def.id]}" alt="" /></span></span><div class="co-text"><b>${call}</b><small>${killer.def.name} · ${ally ? 'Your team' : 'Enemy'}</small></div></div>`;
       this.hud.querySelector('.callout')?.remove();
       this.hud.appendChild(c);
       sfx.play('callout', ally ? 0.9 : 0.6);
-      setTimeout(() => c.remove(), 1700);
+      setTimeout(() => c.remove(), 1900);
       if (ally) buzz([18, 40, 18]);
     }
   }
@@ -1060,13 +1086,22 @@ export class Game {
     if (v) this.specialCam = { at: v.group.position.clone().setY(0), until: performance.now() + 900 };
     const ally = u.team === m.myTeam;
     const b = document.createElement('div');
-    b.className = `special-banner ${ally ? '' : 'enemy'}`;
-    const live = this.hud.querySelectorAll('.special-banner').length;
+    b.className = `cast-card ${ally ? 'ally' : 'enemy'}`;
+    const live = this.hud.querySelectorAll('.cast-card');
+    // at most two cards on screen; the oldest makes way
+    if (live.length >= 2) live[0].remove();
+    const slot = this.hud.querySelectorAll('.cast-card').length;
     b.style.setProperty('--c', u.def.color);
-    if (live) b.style.marginTop = `${live * 80}px`;
-    b.innerHTML = `<span class="shine"></span><img src="${this.portraits[u.def.id]}" /><div><small>${u.def.name} · Special</small><b>${u.def.special.name}</b></div>`;
+    if (slot) b.style.marginTop = `${slot * 68}px`;
+    b.innerHTML = `<div class="cc-bg"><b></b><i></i></div><span class="cc-edge"></span><span class="cc-gem"><span><img src="${this.portraits[u.def.id]}" alt="" /></span></span><div class="cc-txt"><small><em>Special</em>${u.def.name}</small><b${u.def.special.name.length > 15 ? ' class="long"' : ''}>${u.def.special.name}</b></div>`;
     this.hud.appendChild(b);
-    setTimeout(() => b.remove(), 1600);
+    setTimeout(() => b.remove(), 2000);
+    const f = document.createElement('div');
+    f.className = 'cast-flash passthrough';
+    f.style.setProperty('--c', u.def.color);
+    f.style.setProperty('--fx', ally ? '0%' : '100%');
+    this.hud.appendChild(f);
+    setTimeout(() => f.remove(), 900);
   }
 
   private onBattleEnd(winner: Team | -1) {
@@ -1100,20 +1135,22 @@ export class Game {
     const cls = over ? (m.score[0] > m.score[1] ? 'win' : 'lose') : draw ? 'draw' : iWon ? 'win' : 'lose';
     s.className = `screen dim result ${cls}`;
     s.innerHTML = `
-      <div class="rays passthrough"></div>
+      <div class="res-glow passthrough"></div>
+      <div class="res-motes passthrough">${motes(cls === 'lose' ? 14 : 20)}</div>
       <div class="result-emblem">
+        <div class="res-crest">${crestSVG(cls as 'win' | 'lose' | 'draw')}</div>
         <h1 class="result-title ${cls}">${title}</h1>
-        <div class="result-sub ornament"><span>${over ? 'Match over' : `Round ${m.round}`}</span></div>
-        <div class="bigscore"><span class="a">${m.score[0]}</span><i></i><span class="b">${m.score[1]}</span></div>
+        <div class="res-ribbon">${over ? 'Match over' : `Round ${m.round}${Math.max(...m.score) === WIN_ROUNDS - 1 ? ' · Match point' : ''}`}</div>
+        <div class="bigscore"><div class="plaque a${!draw && iWon ? ' lead' : ''}"><small>${esc(m.myName)}</small><b>${m.score[0]}</b></div><i></i><div class="plaque b${!draw && !iWon ? ' lead' : ''}"><small>${esc(m.oppName)}</small><b>${m.score[1]}</b></div></div>
       </div>
       <div class="result-stage passthrough"></div>
-      <div class="dmg-panel frame"><div class="eyebrow">Damage dealt</div><div class="dmg-cols">${[m.myTeam, 1 - m.myTeam]
+      <div class="report frame"><div class="report-head"><span class="a">${esc(m.myName)}</span><div class="eyebrow">Battle report</div><span class="b">${esc(m.oppName)}</span></div><div class="dmg-cols">${[m.myTeam, 1 - m.myTeam]
         .map(
           (team) => `<div class="dmg-list">${units
             .filter((u) => u.team === team)
             .map(
-              (u, i) => `<div class="dmg-row ${u.team === m.myTeam ? 'ally' : 'enemy'}" style="animation-delay:${0.3 + i * 0.08}s"><div class="face" style="--c:${u.def.color}"><img src="${this.portraits[u.def.id]}" /></div>${u === mvp ? `<span class="mvp-badge">${ICON.crown}</span>` : ''}
-          <div class="dmg-info"><div class="meta"><b>${u.def.name}</b><span>${u.damageDealt.toLocaleString()}</span></div>
+              (u, i) => `<div class="dmg-row ${u.team === m.myTeam ? 'ally' : 'enemy'}${u === mvp ? ' mvp-row' : ''}" style="animation-delay:${0.55 + i * 0.08}s"><div class="face" style="--c:${u.def.color}"><img src="${this.portraits[u.def.id]}" alt="" /></div>${u === mvp ? `<span class="mvp-badge">${ICON.crown}MVP</span>` : ''}
+          <div class="dmg-info"><div class="meta"><b>${u.def.name}</b><span data-count="${u.damageDealt}">${u.damageDealt.toLocaleString()}</span></div>
           <div class="dmg-bar"><i style="width:${(u.damageDealt / maxD) * 100}%"></i></div>${u.healingDone > 50 ? `<small class="heal-amt">+${u.healingDone.toLocaleString()} healed</small>` : ''}</div></div>`,
             )
             .join('')}</div>`,
@@ -1133,6 +1170,7 @@ export class Game {
       if (a === 'rematch') this.requestRematch(s);
     });
     this.layer.appendChild(s);
+    countUp(s, 800, 1100);
     if (over) {
       this.phase = 'end';
       this.overhead.clear();
