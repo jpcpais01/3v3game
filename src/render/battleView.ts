@@ -208,7 +208,8 @@ export class BattleView {
       if (!this.battle.units[i].alive) continue;
       for (let j = i + 1; j < n; j++) {
         if (!this.battle.units[j].alive) continue;
-        const min = (this.units[i].view.height + this.units[j].view.height) * 0.3;
+        // body radius from height; Torvak's plate armour is much broader than the others
+        const min = this.girth(i) + this.girth(j);
         let dx = px(j) - px(i);
         let dz = pz(j) - pz(i);
         let d = Math.hypot(dx, dz);
@@ -229,6 +230,12 @@ export class BattleView {
     for (let i = 0; i < n; i++) this.units[i].sep.lerp(want[i], k);
   }
   private sepTmp: THREE.Vector2[] = [];
+  private girth(i: number) {
+    // melee swings step in (the mocap moves the pelvis ~0.2 of the height), so fighters keep more room
+    const h = this.units[i].view.height;
+    const d = this.battle.units[i].def;
+    return h * (d.id === 'torvak' ? 0.48 : d.ranged ? 0.34 : 0.4);
+  }
 
   private updateUnit(i: number, dt: number, alpha: number) {
     const u = this.battle.units[i];
