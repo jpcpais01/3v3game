@@ -9,6 +9,7 @@ import { HERO_HEIGHT, HERO_STYLE, proceduralHero } from './procedural';
 import { bakeClip, boneRestPositions, buildClipSpecs, buildSkeleton, knuckle, type BoneName, type Landmarks } from './rig';
 import { G } from './shared';
 import { TEAM_COLORS } from './arena';
+import { FootIK } from './footIk';
 import { WeaponTrail } from './trail';
 
 const TRAIL_COLOR: Partial<Record<HeroId, string>> = { torvak: '#9fd0ff', nyx: '#a86bff', cinderra: '#ff9a3a', sylvara: '#7dff9a' };
@@ -262,6 +263,7 @@ export class HeroView {
   readonly weaponMids: THREE.Object3D[] = [];
   private tmpTip = new THREE.Vector3();
   private trails: { trail: WeaponTrail; last: THREE.Vector3; on: number }[] = [];
+  private ik: FootIK;
 
   constructor(
     public id: HeroId,
@@ -316,7 +318,8 @@ export class HeroView {
     }
     // the run cycle covers two strides of 2·hip·sin(swing): play it at the speed that keeps feet planted
     const hipH = (t.L.hips.y / (t.L.height || 1)) * this.height;
-    this.runRef = (2 * 2 * hipH * Math.sin(0.62)) / RUN_CYCLE;
+    // a step covers hip·(sin(flex) + sin(extension)); two steps per cycle
+    this.runRef = (2 * hipH * (Math.sin(1.05) + Math.sin(0.62))) / RUN_CYCLE;
     this.yaw = this.yawGoal = team === 1 ? Math.PI : 0;
     this.model.rotation.y = this.yaw;
     // team ring
@@ -332,6 +335,7 @@ export class HeroView {
         this.group.add(trail.mesh);
         this.trails.push({ trail, last: new THREE.Vector3(NaN, 0, 0), on: 0 });
       }
+    this.ik = new FootIK(this.bones, this.group);
     for (const n of LOOPS) {
       const a = this.actions.get(n);
       if (!a) continue;
@@ -606,6 +610,17 @@ export class HeroView {
     const sq = Math.max(-0.25, Math.min(0.25, this.squash * 0.035));
     this.model.scale.set(this.height * (1 + sq * 0.6), this.height * (1 - sq), this.height * (1 + sq * 0.6));
     this.model.position.set(this.kb.x * 0.12 + jx, this.lift + this.hover * (0.25 + Math.sin(this.time * 6) * 0.05), this.kb.y * 0.12 + jz);
+    // ── feet: planted on the floor while the body moves above them
+    {
+      const deadFall = this.dead || this.one?.name === 'Death';
+      const goal = dev || deadFall || this.lift > 0.01 || this.hover > 0.02 ? 0 : 1;
+      this.ik.weight += (goal - this.ik.weight) * (1 - Math.exp(-dt * 10));
+      if (this.ik.weight > 0.001) {
+        this.group.updateMatrixWorld(true);
+        const free = this.loopW['Run'] > 0.3 || speed > 0.35;
+        this.ik.update(dt, this.group.position.y, this.yaw, free, this.height);
+      }
+    }
     // flash decay
     this.flashGoal *= Math.exp(-dt * 14);
     this.fx.uFlash.value.copy(this.flash).multiplyScalar(this.flashGoal);
