@@ -431,6 +431,7 @@ export class HeroView {
     if (name === 'Attack' || name === 'Attack2') this.lastAttack = clipName;
     // two ways to fall
     if (name === 'Death' && this.actions.has('Death2') && Math.random() < 0.5) clipName = 'Death2';
+    if (name === 'Hit' && this.actions.has('Hit2') && Math.random() < 0.5) clipName = 'Hit2';
     const a = this.actions.get(clipName);
     if (!a) return;
     const clip = a.getClip();

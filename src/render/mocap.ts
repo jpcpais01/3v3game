@@ -90,6 +90,7 @@ const STYLE_MOCAP: Record<AnimStyle, Partial<Record<string, Use>>> = {
     // Bulwark Charge: drive in behind the shield
     Cast: { src: 'Shield_Dash', impact: 0.45, stand: 0.55, bend: 0.3, yaw: 0.4 },
     Hit: { src: 'Hit_Chest', rate: 0.8, stand: 0.6 },
+    Hit2: { src: 'Hit_Head', rate: 0.75, stand: 0.6, mirror: true },
     Death: { src: 'Death', stand: 0, bend: 1, drop: 1, head: 1 },
     Death2: { src: 'Death', stand: 0, bend: 1, drop: 1, head: 1, mirror: true, rate: 0.9 },
   },
@@ -101,6 +102,7 @@ const STYLE_MOCAP: Record<AnimStyle, Partial<Record<string, Use>>> = {
     Attack2: { src: 'Spell_Shoot', impact: 0.3, rate: 0.8, mirror: true, keep: ARM_R, stand: 0.8 },
     Cast: { src: 'Spell_Shoot', impact: 0.3, rate: 0.7, mirror: true, keep: ARM_R, stand: 0.8 },
     Hit: { src: 'Hit_Head', rate: 0.8, stand: 0.6 },
+    Hit2: { src: 'Hit_Chest', rate: 0.8, keep: ARM_R, stand: 0.6 },
     Death: { src: 'Death', stand: 0, bend: 1, drop: 1, head: 1 },
     Death2: { src: 'Death', stand: 0, bend: 1, drop: 1, head: 1, mirror: true, rate: 0.9 },
   },
@@ -115,6 +117,7 @@ const STYLE_MOCAP: Record<AnimStyle, Partial<Record<string, Use>>> = {
     Attack4: { src: 'Punch_Cross', impact: 0.38, stand: 0.6, torso: 0.6, yaw: 0.45 },
     Cast: { src: 'Sword_Dash', impact: 0.3, stand: 0.5, torso: 0.7, yaw: 0.45 },
     Hit: { src: 'Hit_Chest', rate: 0.8, stand: 0.6 },
+    Hit2: { src: 'Hit_Head', rate: 0.8, stand: 0.6, mirror: true },
     Death: { src: 'Death', stand: 0, bend: 1, drop: 1, head: 1 },
     Death2: { src: 'Death', stand: 0, bend: 1, drop: 1, head: 1, mirror: true, rate: 0.9 },
   },
@@ -122,6 +125,7 @@ const STYLE_MOCAP: Record<AnimStyle, Partial<Record<string, Use>>> = {
     Idle: { src: 'Idle_Loop', keep: ARM_L, stand: 0.8 },
     Run: { src: 'Jog', keep: ARM_L, stand: 0.2, bend: 0.45 },
     Hit: { src: 'Hit_Head', rate: 0.8, keep: ARM_L, stand: 0.6 },
+    Hit2: { src: 'Hit_Chest', rate: 0.8, keep: ARM_L, stand: 0.6 },
     Death: { src: 'Death', stand: 0, bend: 1, drop: 1, head: 1 },
     Death2: { src: 'Death', stand: 0, bend: 1, drop: 1, head: 1, mirror: true, rate: 0.9 },
   },
@@ -131,13 +135,14 @@ const STYLE_MOCAP: Record<AnimStyle, Partial<Record<string, Use>>> = {
     Attack: { src: 'OverhandThrow', from: 0.15, impact: 0.26, torso: 0.55, stand: 0.5 },
     Cast: { src: 'PlantSeed', from: 0.5, to: 2.2, impact: 0.45, stand: 0.3 },
     Hit: { src: 'Hit_Chest', rate: 0.8, stand: 0.6 },
+    Hit2: { src: 'Hit_Head', rate: 0.8, stand: 0.6, mirror: true },
     Death: { src: 'Death', stand: 0, bend: 1, drop: 1, head: 1 },
     Death2: { src: 'Death', stand: 0, bend: 1, drop: 1, head: 1, mirror: true, rate: 0.9 },
   },
 };
 
 /** Extra clips some styles add on top of the hand-authored set (cloned from this base clip). */
-const EXTRA: Record<string, string> = { Attack3: 'Attack', Attack4: 'Attack', Death2: 'Death' };
+const EXTRA: Record<string, string> = { Attack3: 'Attack', Attack4: 'Attack', Hit2: 'Hit', Death2: 'Death' };
 
 const LOOPS = new Set(['Idle', 'Run', 'Victory']);
 const TORSO = new Set<BoneName>(['hips', 'spine', 'chest']);
