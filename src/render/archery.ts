@@ -40,7 +40,7 @@ function setWorldQuat(bone: THREE.Object3D, wq: THREE.Quaternion, w: number) {
 }
 
 /** Two-bone IK in world space: the end of `lower` reaches `target`, the middle joint bends toward `pole`. */
-export type ArmMemo = { u: THREE.Quaternion; f: THREE.Quaternion; ok: boolean };
+export type ArmMemo = { u: THREE.Quaternion; f: THREE.Quaternion; p: THREE.Vector3; ok: boolean };
 export function solveTwoBone(upper: THREE.Object3D, lower: THREE.Object3D, end: THREE.Object3D, target: THREE.Vector3, pole: THREE.Vector3, weight: number, memo?: ArmMemo) {
   if (weight <= 0.001) return;
   const t0 = upper.quaternion.clone();
@@ -66,8 +66,18 @@ export function solveTwoBone(upper: THREE.Object3D, lower: THREE.Object3D, end: 
   const cosA = THREE.MathUtils.clamp((l1 * l1 + d * d - l2 * l2) / (2 * l1 * d), -1, 1);
   const sinA = Math.sqrt(1 - cosA * cosA);
   _p.copy(pole).addScaledVector(_u, -pole.dot(_u));
+  if (memo) {
+    // when the pole nearly lines up with shoulder→hand its projection is noise: lean on last frame's elbow
+    const pl = _p.length() / Math.max(1e-6, pole.length());
+    const trust = THREE.MathUtils.smoothstep(pl, 0.08, 0.45);
+    if (memo.ok && trust < 1) {
+      _d.copy(memo.p).addScaledVector(_u, -memo.p.dot(_u));
+      if (_d.lengthSq() > 1e-8) _p.normalize().multiplyScalar(trust).addScaledVector(_d.normalize(), 1 - trust);
+    }
+  }
   if (_p.lengthSq() < 1e-8) _p.subVectors(_b, _a).addScaledVector(_u, -_d.subVectors(_b, _a).dot(_u));
   _p.normalize();
+  if (memo) memo.p.copy(_p);
   _bn.copy(_a).addScaledVector(_u, cosA * l1).addScaledVector(_p, sinA * l1);
   _q.setFromUnitVectors(_d.subVectors(_b, _a).normalize(), _c.subVectors(_bn, _a).normalize());
   rotateWorld(upper, _q);
@@ -140,8 +150,8 @@ export class Archery {
   private w = 0;
   private hold = 0;
   private lastP = 1;
-  private memoL: ArmMemo = { u: new THREE.Quaternion(), f: new THREE.Quaternion(), ok: false };
-  private memoR: ArmMemo = { u: new THREE.Quaternion(), f: new THREE.Quaternion(), ok: false };
+  private memoL: ArmMemo = { u: new THREE.Quaternion(), f: new THREE.Quaternion(), p: new THREE.Vector3(), ok: false };
+  private memoR: ArmMemo = { u: new THREE.Quaternion(), f: new THREE.Quaternion(), p: new THREE.Vector3(), ok: false };
   private lastT = new THREE.Vector3();
   private smoothed = false;
   private bowS = new THREE.Vector3();
