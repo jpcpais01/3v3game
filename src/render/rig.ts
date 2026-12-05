@@ -1,0 +1,822 @@
+/**
+ * The shared hero skeleton and the hand-authored animation library.
+ *
+ * Every hero, procedural stand-in or imported Meshy model, uses this same
+ * 20-bone skeleton in a T-pose rest (all bone rotations = identity, character
+ * faces +Z, character's left = +X). Animations are authored as poses
+ * (Euler angles per bone, order XYZ = applied Z, then Y, then X in the parent frame)
+ * and sampled into regular THREE.AnimationClips.
+ *
+ *  Conventions for both sides (helpers mirror the signs):
+ *   arm "down"   – lowers the arm from the T-pose toward the hips
+ *   arm "fwd"    – swings the (lowered) arm forward
+ *   "elbow"      – bends the forearm forward/up
+ *   thigh "lift" – raises the leg forward;  shin "knee" – bends the knee back
+ *   spine/chest x>0 leans forward, y twists toward the character's left
+ */
+import * as THREE from 'three';
+
+export const BONES = [
+  'root',
+  'hips',
+  'spine',
+  'chest',
+  'neck',
+  'head',
+  'clavicle.L',
+  'upperArm.L',
+  'foreArm.L',
+  'hand.L',
+  'clavicle.R',
+  'upperArm.R',
+  'foreArm.R',
+  'hand.R',
+  'thigh.L',
+  'shin.L',
+  'foot.L',
+  'thigh.R',
+  'shin.R',
+  'foot.R',
+] as const;
+export type BoneName = (typeof BONES)[number];
+export const BONE_INDEX: Record<BoneName, number> = Object.fromEntries(BONES.map((b, i) => [b, i])) as Record<BoneName, number>;
+const PARENT: Record<BoneName, BoneName | null> = {
+  root: null,
+  hips: 'root',
+  spine: 'hips',
+  chest: 'spine',
+  neck: 'chest',
+  head: 'neck',
+  'clavicle.L': 'chest',
+  'upperArm.L': 'clavicle.L',
+  'foreArm.L': 'upperArm.L',
+  'hand.L': 'foreArm.L',
+  'clavicle.R': 'chest',
+  'upperArm.R': 'clavicle.R',
+  'foreArm.R': 'upperArm.R',
+  'hand.R': 'foreArm.R',
+  'thigh.L': 'hips',
+  'shin.L': 'thigh.L',
+  'foot.L': 'shin.L',
+  'thigh.R': 'hips',
+  'shin.R': 'thigh.R',
+  'foot.R': 'shin.R',
+};
+
+type V3 = THREE.Vector3;
+
+/** Joint positions in model space (T-pose). Right side = mirror of left. */
+export interface Landmarks {
+  height: number;
+  hips: V3;
+  spine: V3;
+  chest: V3;
+  neck: V3;
+  head: V3;
+  clavicleL: V3;
+  shoulderL: V3;
+  elbowL: V3;
+  wristL: V3;
+  handEndL: V3;
+  hipL: V3;
+  kneeL: V3;
+  ankleL: V3;
+  toeL: V3;
+}
+
+/** Default chibi proportions (~3.6 heads tall) scaled to height h. */
+export function defaultLandmarks(h: number, width = 1, legs = 1): Landmarks {
+  const v = (x: number, y: number, z = 0) => new THREE.Vector3(x * h, y * h, z * h);
+  const w = width;
+  const hipY = 0.33 * legs;
+  return {
+    height: h,
+    hips: v(0, hipY),
+    spine: v(0, hipY + 0.07),
+    chest: v(0, hipY + 0.17),
+    neck: v(0, 0.6),
+    head: v(0, 0.64),
+    clavicleL: v(0.04 * w, 0.565),
+    shoulderL: v(0.135 * w, 0.565),
+    elbowL: v(0.135 * w + 0.15, 0.565),
+    wristL: v(0.135 * w + 0.29, 0.565),
+    handEndL: v(0.135 * w + 0.36, 0.565),
+    hipL: v(0.075 * w, hipY - 0.02),
+    kneeL: v(0.08 * w, hipY * 0.52),
+    ankleL: v(0.085 * w, 0.045),
+    toeL: v(0.085 * w, 0.02, 0.09),
+  };
+}
+
+export function boneRestPositions(L: Landmarks): Record<BoneName, V3> {
+  const m = (p: V3) => new THREE.Vector3(-p.x, p.y, p.z);
+  return {
+    root: new THREE.Vector3(),
+    hips: L.hips,
+    spine: L.spine,
+    chest: L.chest,
+    neck: L.neck,
+    head: L.head,
+    'clavicle.L': L.clavicleL,
+    'upperArm.L': L.shoulderL,
+    'foreArm.L': L.elbowL,
+    'hand.L': L.wristL,
+    'clavicle.R': m(L.clavicleL),
+    'upperArm.R': m(L.shoulderL),
+    'foreArm.R': m(L.elbowL),
+    'hand.R': m(L.wristL),
+    'thigh.L': L.hipL,
+    'shin.L': L.kneeL,
+    'foot.L': L.ankleL,
+    'thigh.R': m(L.hipL),
+    'shin.R': m(L.kneeL),
+    'foot.R': m(L.ankleL),
+  };
+}
+
+/** Builds the skeleton; bone names match BONES so clips bind by name. */
+export function buildSkeleton(L: Landmarks): { skeleton: THREE.Skeleton; root: THREE.Bone; bones: Record<BoneName, THREE.Bone> } {
+  const rest = boneRestPositions(L);
+  const bones = {} as Record<BoneName, THREE.Bone>;
+  for (const name of BONES) {
+    const b = new THREE.Bone();
+    b.name = name;
+    bones[name] = b;
+  }
+  for (const name of BONES) {
+    const p = PARENT[name];
+    const world = rest[name];
+    if (p) {
+      bones[p].add(bones[name]);
+      bones[name].position.copy(world).sub(rest[p]);
+    } else bones[name].position.copy(world);
+  }
+  const list = BONES.map((n) => bones[n]);
+  const root = bones.root;
+  root.updateMatrixWorld(true);
+  const skeleton = new THREE.Skeleton(list);
+  return { skeleton, root, bones };
+}
+
+// ───────────────────────────── pose authoring ─────────────────────────────
+
+type E3 = [number, number, number];
+export interface Pose {
+  r: Partial<Record<BoneName, E3>>;
+  /** hips offset in units of character height */
+  hip?: E3;
+  /** whole-body yaw (root) */
+  yaw?: number;
+}
+
+interface ArmP {
+  down?: number;
+  fwd?: number;
+  twist?: number;
+  elbow?: number;
+  wrist?: number;
+  wristTwist?: number;
+  shrug?: number;
+}
+interface LegP {
+  lift?: number;
+  spread?: number;
+  knee?: number;
+  foot?: number;
+  twist?: number;
+}
+
+function arm(side: 'L' | 'R', a: ArmP): Partial<Record<BoneName, E3>> {
+  const s = side === 'L' ? 1 : -1;
+  return {
+    [`clavicle.${side}`]: [0, 0, s * (a.shrug ?? 0)],
+    [`upperArm.${side}`]: [-(a.fwd ?? 0), s * (a.twist ?? 0), -s * (a.down ?? 1.2)],
+    [`foreArm.${side}`]: [0, -s * (a.elbow ?? 0.2), 0],
+    [`hand.${side}`]: [a.wristTwist ?? 0, -s * (a.wrist ?? 0), 0],
+  } as Partial<Record<BoneName, E3>>;
+}
+function leg(side: 'L' | 'R', l: LegP): Partial<Record<BoneName, E3>> {
+  const s = side === 'L' ? 1 : -1;
+  return {
+    [`thigh.${side}`]: [-(l.lift ?? 0), s * (l.twist ?? 0), s * (l.spread ?? 0.04)],
+    [`shin.${side}`]: [l.knee ?? 0, 0, 0],
+    [`foot.${side}`]: [l.foot ?? 0, 0, 0],
+  } as Partial<Record<BoneName, E3>>;
+}
+
+interface PoseSpec {
+  armL?: ArmP;
+  armR?: ArmP;
+  legL?: LegP;
+  legR?: LegP;
+  spine?: E3;
+  chest?: E3;
+  neck?: E3;
+  head?: E3;
+  hips?: E3;
+  hip?: E3;
+  yaw?: number;
+}
+function P(s: PoseSpec): Pose {
+  return {
+    r: {
+      ...arm('L', s.armL ?? {}),
+      ...arm('R', s.armR ?? {}),
+      ...leg('L', s.legL ?? {}),
+      ...leg('R', s.legR ?? {}),
+      spine: s.spine ?? [0, 0, 0],
+      chest: s.chest ?? [0, 0, 0],
+      neck: s.neck ?? [0, 0, 0],
+      head: s.head ?? [0, 0, 0],
+      hips: s.hips ?? [0, 0, 0],
+    },
+    hip: s.hip ?? [0, 0, 0],
+    yaw: s.yaw ?? 0,
+  };
+}
+
+function lerpPose(a: Pose, b: Pose, t: number): Pose {
+  const r: Pose['r'] = {};
+  const names = new Set([...Object.keys(a.r), ...Object.keys(b.r)]) as Set<BoneName>;
+  for (const n of names) {
+    const x = a.r[n] ?? [0, 0, 0];
+    const y = b.r[n] ?? [0, 0, 0];
+    r[n] = [x[0] + (y[0] - x[0]) * t, x[1] + (y[1] - x[1]) * t, x[2] + (y[2] - x[2]) * t];
+  }
+  const ha = a.hip ?? [0, 0, 0];
+  const hb = b.hip ?? [0, 0, 0];
+  return { r, hip: [ha[0] + (hb[0] - ha[0]) * t, ha[1] + (hb[1] - ha[1]) * t, ha[2] + (hb[2] - ha[2]) * t], yaw: (a.yaw ?? 0) + ((b.yaw ?? 0) - (a.yaw ?? 0)) * t };
+}
+
+type Ease = (t: number) => number;
+const smooth: Ease = (t) => t * t * (3 - 2 * t);
+const easeOut: Ease = (t) => 1 - (1 - t) * (1 - t) * (1 - t);
+const easeIn: Ease = (t) => t * t * t;
+
+/** Keyframed pose track: [time, pose, ease-into-this-key]. */
+function keys(frames: [number, Pose, Ease?][]): (t: number) => Pose {
+  return (t: number) => {
+    if (t <= frames[0][0]) return frames[0][1];
+    for (let i = 1; i < frames.length; i++) {
+      const [t1, p1, e] = frames[i];
+      const [t0, p0] = frames[i - 1];
+      if (t <= t1) return lerpPose(p0, p1, (e ?? smooth)((t - t0) / (t1 - t0)));
+    }
+    return frames[frames.length - 1][1];
+  };
+}
+
+/** Adds two poses (b is an additive layer on a). */
+function addPose(a: Pose, b: Pose): Pose {
+  const r: Pose['r'] = { ...a.r };
+  for (const n of Object.keys(b.r) as BoneName[]) {
+    const x = a.r[n] ?? [0, 0, 0];
+    const y = b.r[n]!;
+    r[n] = [x[0] + y[0], x[1] + y[1], x[2] + y[2]];
+  }
+  const ha = a.hip ?? [0, 0, 0];
+  const hb = b.hip ?? [0, 0, 0];
+  return { r, hip: [ha[0] + hb[0], ha[1] + hb[1], ha[2] + hb[2]], yaw: (a.yaw ?? 0) + (b.yaw ?? 0) };
+}
+
+export interface ClipSpec {
+  name: string;
+  duration: number;
+  loop: boolean;
+  /** normalized time of the hit / release frame */
+  impact?: number;
+  pose: (t: number) => Pose;
+}
+
+/** Samples a ClipSpec into a THREE.AnimationClip for a given skeleton. */
+export function bakeClip(spec: ClipSpec, rest: Record<BoneName, V3>, height: number, fps = 30): THREE.AnimationClip {
+  const frames = Math.max(2, Math.round(spec.duration * fps) + 1);
+  const times = new Float32Array(frames);
+  const quats: Partial<Record<BoneName, Float32Array>> = {};
+  const hipPos = new Float32Array(frames * 3);
+  const rootQ = new Float32Array(frames * 4);
+  const e = new THREE.Euler();
+  const q = new THREE.Quaternion();
+  const sample0 = spec.pose(0);
+  const animated = Object.keys(sample0.r) as BoneName[];
+  for (const n of animated) quats[n] = new Float32Array(frames * 4);
+  for (let f = 0; f < frames; f++) {
+    const t = (f / (frames - 1)) * spec.duration;
+    times[f] = t;
+    const p = spec.pose(t);
+    for (const n of animated) {
+      const r = p.r[n] ?? [0, 0, 0];
+      e.set(r[0], r[1], r[2], 'XYZ');
+      q.setFromEuler(e);
+      quats[n]!.set([q.x, q.y, q.z, q.w], f * 4);
+    }
+    const h = p.hip ?? [0, 0, 0];
+    hipPos.set([rest.hips.x + h[0] * height, rest.hips.y + h[1] * height, rest.hips.z + h[2] * height], f * 3);
+    q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), p.yaw ?? 0);
+    rootQ.set([q.x, q.y, q.z, q.w], f * 4);
+  }
+  const tracks: THREE.KeyframeTrack[] = [];
+  for (const n of animated) tracks.push(new THREE.QuaternionKeyframeTrack(`${n}.quaternion`, times, quats[n]!));
+  tracks.push(new THREE.VectorKeyframeTrack('hips.position', times, hipPos));
+  tracks.push(new THREE.QuaternionKeyframeTrack('root.quaternion', times, rootQ));
+  const clip = new THREE.AnimationClip(spec.name, spec.duration, tracks);
+  clip.userData = { impact: spec.impact ?? 0.5, loop: spec.loop };
+  return clip;
+}
+
+// ───────────────────────────── animation library ─────────────────────────────
+
+export type AnimStyle = 'knight' | 'mage' | 'assassin' | 'archer' | 'druid';
+const TAU = Math.PI * 2;
+const sin = Math.sin;
+const cos = Math.cos;
+
+/** Base combat stance per style (what the hero looks like when idle). */
+function stance(style: AnimStyle): PoseSpec {
+  switch (style) {
+    case 'knight':
+      return {
+        armL: { down: 1.05, fwd: 0.75, elbow: 1.35, twist: -0.2 }, // shield up in front
+        armR: { down: 1.2, fwd: 0.35, elbow: 0.7, wrist: 0.2 }, // sword low-ready
+        legL: { lift: 0.18, spread: 0.12, knee: 0.3, foot: -0.1 },
+        legR: { lift: -0.12, spread: 0.12, knee: 0.18 },
+        spine: [0.06, 0.12, 0],
+        chest: [0.04, 0.05, 0],
+        head: [-0.05, -0.15, 0],
+        hip: [0, -0.02, 0],
+        yaw: -0.12,
+      };
+    case 'mage':
+      return {
+        armL: { down: 1.0, fwd: 0.45, elbow: 1.2, twist: 0.3, wrist: -0.4 }, // open palm with flame
+        armR: { down: 1.25, fwd: 0.2, elbow: 0.9 }, // holding staff upright
+        legL: { lift: 0.06, spread: 0.08, knee: 0.1 },
+        legR: { lift: -0.04, spread: 0.06, knee: 0.08 },
+        spine: [0.0, 0.05, 0],
+        chest: [-0.03, 0, 0],
+        head: [0.02, 0.05, 0],
+      };
+    case 'assassin':
+      return {
+        armL: { down: 1.0, fwd: 0.55, elbow: 1.1, twist: 0.4, wrist: 0.4 },
+        armR: { down: 0.9, fwd: 0.3, elbow: 1.3, twist: -0.3, wrist: 0.4 },
+        legL: { lift: 0.5, spread: 0.18, knee: 0.75, foot: -0.25 },
+        legR: { lift: -0.05, spread: 0.2, knee: 0.55, foot: -0.15 },
+        spine: [0.32, 0.1, 0],
+        chest: [0.1, 0, 0],
+        head: [-0.32, -0.1, 0],
+        hip: [0, -0.07, 0],
+        yaw: -0.25,
+      };
+    case 'archer':
+      return {
+        armL: { down: 1.15, fwd: 0.35, elbow: 0.45, twist: 0.2 }, // bow held low
+        armR: { down: 1.2, fwd: 0.15, elbow: 0.5 },
+        legL: { lift: 0.12, spread: 0.1, knee: 0.15 },
+        legR: { lift: -0.08, spread: 0.08, knee: 0.1 },
+        spine: [0.04, 0.2, 0],
+        head: [0, -0.2, 0],
+        yaw: -0.2,
+      };
+    case 'druid':
+      return {
+        armL: { down: 1.1, fwd: 0.25, elbow: 0.6, twist: 0.4, wrist: -0.5 },
+        armR: { down: 1.2, fwd: 0.25, elbow: 1.0 },
+        legL: { lift: 0.05, spread: 0.06, knee: 0.08 },
+        legR: { spread: 0.06, knee: 0.05 },
+        spine: [-0.02, 0, 0],
+        head: [0.04, 0.05, 0.05],
+      };
+  }
+}
+
+function merge(base: PoseSpec, over: PoseSpec): PoseSpec {
+  return {
+    ...base,
+    ...over,
+    armL: { ...base.armL, ...over.armL },
+    armR: { ...base.armR, ...over.armR },
+    legL: { ...base.legL, ...over.legL },
+    legR: { ...base.legR, ...over.legR },
+  };
+}
+
+export function buildClipSpecs(style: AnimStyle): ClipSpec[] {
+  const S = stance(style);
+  const st = (o: PoseSpec = {}) => P(merge(S, o));
+  const clips: ClipSpec[] = [];
+
+  // ── idle: breathing, weight shift, small weapon sway
+  clips.push({
+    name: 'Idle',
+    duration: 2.4,
+    loop: true,
+    pose: (t) => {
+      const k = (t / 2.4) * TAU;
+      const b = sin(k);
+      const base = st();
+      return addPose(
+        base,
+        P({
+          spine: [b * 0.025, sin(k + 1) * 0.03, 0],
+          chest: [b * 0.03, 0, 0],
+          head: [-b * 0.03, sin(k * 0.5) * 0.06, 0],
+          armL: { down: b * 0.04, elbow: b * 0.06, fwd: 0, twist: 0 },
+          armR: { down: -b * 0.04, elbow: -b * 0.05, fwd: 0, twist: 0 },
+          legL: { knee: (b + 1) * 0.03, lift: (b + 1) * 0.015, spread: 0 },
+          legR: { knee: (b + 1) * 0.03, lift: (b + 1) * 0.015, spread: 0 },
+          hip: [sin(k * 0.5) * 0.008, -(b + 1) * 0.008, 0],
+        }),
+      );
+    },
+  });
+
+  // ── run: proper two-step cycle with passing pose, arm counter-swing, bounce
+  const runLean = style === 'assassin' ? 0.42 : style === 'knight' ? 0.2 : 0.26;
+  clips.push({
+    name: 'Run',
+    duration: 0.62,
+    loop: true,
+    pose: (t) => {
+      const k = (t / 0.62) * TAU;
+      const sL = sin(k);
+      const sR = sin(k + Math.PI);
+      const thigh = (s: number) => s * 0.85;
+      const knee = (k2: number) => 0.25 + Math.max(0, sin(k2 + 0.9)) * 1.25;
+      const bounce = Math.abs(cos(k)) * 0.035;
+      const armSwing = style === 'knight' ? 0.35 : style === 'mage' || style === 'druid' ? 0.45 : 0.85;
+      const pose = P({
+        legL: { lift: thigh(sL), spread: 0.06, knee: knee(k), foot: -0.2 * cos(k) },
+        legR: { lift: thigh(sR), spread: 0.06, knee: knee(k + Math.PI), foot: -0.2 * cos(k + Math.PI) },
+        armL:
+          style === 'knight'
+            ? { ...S.armL, fwd: (S.armL?.fwd ?? 0) + sR * 0.12 }
+            : style === 'archer'
+              ? { down: 1.15, fwd: 0.4 + sR * 0.3, elbow: 0.5 }
+              : { down: 1.2, fwd: sR * armSwing, elbow: 0.9 + Math.max(0, sR) * 0.5, twist: 0.1 },
+        armR:
+          style === 'mage' || style === 'druid'
+            ? { ...S.armR, fwd: (S.armR?.fwd ?? 0) + sL * 0.2 }
+            : { down: 1.2, fwd: sL * armSwing + (style === 'knight' ? 0.2 : 0), elbow: 0.9 + Math.max(0, sL) * 0.5, twist: -0.1 },
+        spine: [runLean, sin(k) * 0.12, 0],
+        chest: [0.05, sin(k) * 0.1, 0],
+        head: [-runLean * 0.8, -sin(k) * 0.15, 0],
+        hips: [0, -sin(k) * 0.18, 0],
+        hip: [0, -0.03 + bounce, 0],
+      });
+      return pose;
+    },
+  });
+
+  // ── hit reaction (short)
+  clips.push({
+    name: 'Hit',
+    duration: 0.35,
+    loop: false,
+    pose: keys([
+      [0, st()],
+      [0.07, st({ spine: [-0.25, 0.1, 0.06], chest: [-0.15, 0, 0], head: [-0.3, 0.2, 0], hip: [0, -0.02, -0.03] }), easeOut],
+      [0.35, st()],
+    ]),
+  });
+
+  // ── stunned wobble
+  clips.push({
+    name: 'Stun',
+    duration: 1.2,
+    loop: true,
+    pose: (t) => {
+      const k = (t / 1.2) * TAU;
+      return P({
+        armL: { down: 1.35, fwd: 0.1, elbow: 0.25 },
+        armR: { down: 1.35, fwd: 0.1, elbow: 0.25 },
+        legL: { spread: 0.08, knee: 0.35, lift: 0.15 },
+        legR: { spread: 0.08, knee: 0.35, lift: 0.15 },
+        spine: [0.2 + sin(k) * 0.05, sin(k) * 0.12, cos(k) * 0.1],
+        head: [0.35, sin(k + 1) * 0.3, cos(k) * 0.2],
+        hip: [0, -0.04, 0],
+      });
+    },
+  });
+
+  // ── death: stagger and topple backwards
+  clips.push({
+    name: 'Death',
+    duration: 1.3,
+    loop: false,
+    pose: keys([
+      [0, st()],
+      [0.18, st({ spine: [-0.3, 0.2, 0], head: [-0.4, 0.3, 0], armL: { down: 0.7, fwd: 0.3 }, armR: { down: 0.7, fwd: 0.2 }, hip: [0, 0, -0.03] }), easeOut],
+      [0.45, P({ legL: { lift: 0.5, knee: 1.4 }, legR: { lift: 0.3, knee: 1.6 }, spine: [0.5, 0, 0], head: [0.4, 0, 0], armL: { down: 1.4, fwd: 0.4 }, armR: { down: 1.4, fwd: 0.4 }, hip: [0, -0.18, 0.02] })],
+      [0.9, P({ hips: [-1.45, 0, 0.1], legL: { lift: 1.2, knee: 0.4 }, legR: { lift: 0.9, knee: 0.9 }, spine: [-0.15, 0, 0], head: [-0.2, 0.4, 0], armL: { down: 0.2, fwd: -0.4 }, armR: { down: 0.4, fwd: -0.2 }, hip: [0, -0.24, -0.1] }), easeIn],
+      [1.3, P({ hips: [-1.55, 0, 0.12], legL: { lift: 1.45, knee: 0.1 }, legR: { lift: 1.3, knee: 0.4 }, spine: [-0.05, 0, 0], head: [-0.05, 0.55, 0], armL: { down: 0.05, fwd: -0.5 }, armR: { down: 0.3, fwd: -0.3 }, hip: [0, -0.27, -0.12] }), easeOut],
+    ]),
+  });
+
+  // ── victory: jump and raise weapon (loop)
+  clips.push({
+    name: 'Victory',
+    duration: 1.6,
+    loop: true,
+    pose: (t) => {
+      const k = (t / 1.6) * TAU;
+      const j = Math.max(0, sin(k * 2)) ;
+      return P({
+        armL: style === 'knight' ? { down: 0.9, fwd: 0.6, elbow: 1.2 } : { down: -0.3 - j * 0.3, fwd: 0.3, elbow: 0.3 },
+        armR: { down: -1.1 - j * 0.3, fwd: 0.5, elbow: 0.4 - j * 0.2 },
+        legL: { lift: j * 0.4, knee: j * 0.8, spread: 0.08 },
+        legR: { lift: j * 0.3, knee: j * 0.7, spread: 0.08 },
+        spine: [-0.12, 0, 0],
+        head: [-0.25, 0, 0],
+        hip: [0, j * 0.1, 0],
+      });
+    },
+  });
+
+  clips.push(...styleClips(style, st));
+  return clips;
+}
+
+/** Attack / Cast / Special per fighting style. */
+function styleClips(style: AnimStyle, st: (o?: PoseSpec) => Pose): ClipSpec[] {
+  switch (style) {
+    case 'knight':
+      return [
+        {
+          // big diagonal sword cleave
+          name: 'Attack',
+          duration: 0.72,
+          loop: false,
+          impact: 0.42,
+          pose: keys([
+            [0, st()],
+            [0.24, st({ armR: { down: -0.6, fwd: 1.4, elbow: 1.3, twist: 0.6, wrist: 0.4 }, spine: [-0.1, -0.45, 0], chest: [-0.05, -0.25, 0], legL: { lift: 0.35, knee: 0.4 }, hip: [0, -0.01, 0] })],
+            [0.32, st({ armR: { down: 1.0, fwd: 1.2, elbow: 0.1, twist: -0.4, wrist: -0.2 }, spine: [0.3, 0.55, 0], chest: [0.15, 0.3, 0], legL: { lift: 0.5, knee: 0.55 }, legR: { lift: -0.3, knee: 0.3 }, hip: [0, -0.06, 0.04] }), easeIn],
+            [0.52, st({ armR: { down: 1.3, fwd: 0.7, elbow: 0.2, twist: -0.6 }, spine: [0.32, 0.6, 0], chest: [0.15, 0.3, 0], legL: { lift: 0.5, knee: 0.55 }, legR: { lift: -0.3, knee: 0.3 }, hip: [0, -0.06, 0.04] })],
+            [0.72, st()],
+          ]),
+        },
+        {
+          // shield charge
+          name: 'Cast',
+          duration: 0.8,
+          loop: false,
+          impact: 0.52,
+          pose: keys([
+            [0, st()],
+            [0.12, st({ armL: { down: 0.9, fwd: 1.2, elbow: 1.5, twist: -0.1 }, spine: [0.35, 0.3, 0], legL: { lift: 0.6, knee: 0.9 }, legR: { lift: -0.4, knee: 0.5 }, hip: [0, -0.06, 0] })],
+            [0.42, st({ armL: { down: 0.9, fwd: 1.35, elbow: 1.5 }, spine: [0.45, 0.35, 0], legL: { lift: 0.8, knee: 1.1 }, legR: { lift: -0.6, knee: 0.2 }, hip: [0, -0.04, 0.06] })],
+            [0.52, st({ armL: { down: 0.6, fwd: 1.6, elbow: 0.7 }, spine: [0.5, 0.1, 0], legL: { lift: 0.7, knee: 0.6 }, legR: { lift: -0.5, knee: 0.4 }, hip: [0, -0.07, 0.1] }), easeOut],
+            [0.8, st()],
+          ]),
+        },
+        {
+          // leap and slam the star-shield into the ground
+          name: 'Special',
+          duration: 1.15,
+          loop: false,
+          impact: 0.6,
+          pose: keys([
+            [0, st()],
+            [0.18, st({ armL: { down: 0.8, fwd: 0.3, elbow: 1.0 }, armR: { down: 0.9, fwd: -0.3, elbow: 0.6 }, spine: [0.35, 0, 0], legL: { lift: 0.9, knee: 1.6 }, legR: { lift: 0.8, knee: 1.6 }, hip: [0, -0.16, 0] })],
+            [0.48, st({ armL: { down: -0.9, fwd: 2.2, elbow: 0.6 }, armR: { down: -0.9, fwd: 2.2, elbow: 0.6 }, spine: [-0.3, 0, 0], head: [-0.4, 0, 0], legL: { lift: 0.5, knee: 1.0 }, legR: { lift: 0.3, knee: 1.2 }, hip: [0, 0.32, 0] }), easeOut],
+            [0.6, st({ armL: { down: 0.9, fwd: 1.5, elbow: 0.4 }, armR: { down: 0.9, fwd: 1.5, elbow: 0.4 }, spine: [0.7, 0, 0], head: [-0.3, 0, 0], legL: { lift: 0.9, knee: 1.7 }, legR: { lift: -0.2, knee: 1.5 }, hip: [0, -0.2, 0.05] }), easeIn],
+            [0.9, st({ armL: { down: 0.9, fwd: 1.4, elbow: 0.4 }, armR: { down: 0.9, fwd: 1.4, elbow: 0.4 }, spine: [0.65, 0, 0], legL: { lift: 0.9, knee: 1.7 }, legR: { lift: -0.2, knee: 1.5 }, hip: [0, -0.2, 0.05] })],
+            [1.15, st()],
+          ]),
+        },
+      ];
+    case 'mage':
+      return [
+        {
+          // flick an ember bolt from the off-hand
+          name: 'Attack',
+          duration: 0.6,
+          loop: false,
+          impact: 0.4,
+          pose: keys([
+            [0, st()],
+            [0.22, st({ armL: { down: 0.4, fwd: -0.3, elbow: 1.4, twist: 0.5, wrist: -0.6 }, spine: [-0.05, 0.35, 0], chest: [0, 0.2, 0] })],
+            [0.3, st({ armL: { down: 1.2, fwd: 1.45, elbow: 0.1, twist: 0.2, wrist: 0.3 }, spine: [0.15, -0.3, 0], chest: [0.05, -0.15, 0], legL: { lift: 0.35, knee: 0.3 } }), easeIn],
+            [0.6, st()],
+          ]),
+        },
+        {
+          // gather a flare orb between the hands and push it forward
+          name: 'Cast',
+          duration: 0.85,
+          loop: false,
+          impact: 0.5,
+          pose: keys([
+            [0, st()],
+            [0.3, st({ armL: { down: 0.9, fwd: 0.6, elbow: 1.7, twist: 0.8 }, armR: { down: 1.0, fwd: 0.5, elbow: 1.5, twist: -0.4 }, spine: [-0.15, 0.3, 0], legR: { lift: -0.3, knee: 0.3 }, hip: [0, -0.02, -0.02] })],
+            [0.42, st({ armL: { down: 1.2, fwd: 1.55, elbow: 0.05, wrist: -0.8 }, armR: { down: 1.2, fwd: 0.9, elbow: 0.6 }, spine: [0.25, -0.15, 0], legL: { lift: 0.4, knee: 0.4 }, hip: [0, -0.03, 0.04] }), easeIn],
+            [0.85, st()],
+          ]),
+        },
+        {
+          // summon the meteor: rise, arms to the sky, then point it down
+          name: 'Special',
+          duration: 1.4,
+          loop: false,
+          impact: 0.6,
+          pose: keys([
+            [0, st()],
+            [0.45, st({ armL: { down: -1.2, fwd: 0.6, elbow: 0.2 }, armR: { down: -1.0, fwd: 0.6, elbow: 0.3 }, spine: [-0.3, 0, 0], head: [-0.6, 0, 0], legL: { lift: 0.1, knee: 0.2 }, hip: [0, 0.05, 0] })],
+            [0.62, st({ armL: { down: 1.0, fwd: 1.3, elbow: 0 }, armR: { down: 1.3, fwd: 0.6, elbow: 0.8 }, spine: [0.3, 0, 0], head: [0.2, 0, 0], legL: { lift: 0.5, knee: 0.5 }, hip: [0, -0.04, 0.03] }), easeIn],
+            [1.1, st({ armL: { down: 1.05, fwd: 1.25, elbow: 0 }, spine: [0.28, 0, 0], legL: { lift: 0.5, knee: 0.5 }, hip: [0, -0.04, 0.03] })],
+            [1.4, st()],
+          ]),
+        },
+      ];
+    case 'assassin':
+      return [
+        {
+          // left-right dagger combo
+          name: 'Attack',
+          duration: 0.5,
+          loop: false,
+          impact: 0.36,
+          pose: keys([
+            [0, st()],
+            [0.1, st({ armR: { down: 0.4, fwd: 0.4, elbow: 1.4, twist: 0.8 }, spine: [0.3, -0.4, 0] })],
+            [0.18, st({ armR: { down: 1.0, fwd: 1.4, elbow: 0.2, twist: -0.6 }, spine: [0.35, 0.45, 0] }), easeIn],
+            [0.24, st({ armL: { down: 0.4, fwd: 0.3, elbow: 1.5, twist: -0.6 }, armR: { down: 1.1, fwd: 1.0, elbow: 0.6 }, spine: [0.35, 0.4, 0] })],
+            [0.32, st({ armL: { down: 1.0, fwd: 1.5, elbow: 0.15, twist: 0.6 }, armR: { down: 1.1, fwd: 0.4, elbow: 1.2 }, spine: [0.4, -0.45, 0], legL: { lift: 0.7, knee: 0.8 } }), easeIn],
+            [0.5, st()],
+          ]),
+        },
+        {
+          // three-hit spinning rend
+          name: 'Cast',
+          duration: 0.7,
+          loop: false,
+          impact: 0.28,
+          pose: (t) => {
+            const k = Math.min(1, t / 0.55);
+            const spin = easeOut(k) * TAU;
+            const base = st({
+              armL: { down: 0.2, fwd: 0.6, elbow: 0.2 },
+              armR: { down: 0.2, fwd: 0.6, elbow: 0.2 },
+              spine: [0.3, 0, 0],
+              legL: { lift: 0.4, knee: 0.9, spread: 0.25 },
+              legR: { lift: 0.4, knee: 0.9, spread: 0.25 },
+              hip: [0, -0.1, 0],
+            });
+            const back = st();
+            const blend = smooth(Math.max(0, (t - 0.55) / 0.15));
+            const p = lerpPose(lerpPose(st(), base, smooth(Math.min(1, t / 0.08))), back, blend);
+            p.yaw = spin * (1 - blend);
+            return p;
+          },
+        },
+        {
+          // eclipse: crouch, gather shadows, vanish (the strikes themselves are teleports)
+          name: 'Special',
+          duration: 1.9,
+          loop: false,
+          impact: 0.13,
+          pose: (t) => {
+            if (t < 0.25)
+              return lerpPose(
+                st(),
+                st({ armL: { down: 1.3, fwd: -0.6, elbow: 0.2 }, armR: { down: 1.3, fwd: -0.6, elbow: 0.2 }, spine: [0.6, 0, 0], legL: { lift: 1.0, knee: 1.8 }, legR: { lift: 0.3, knee: 1.8 }, hip: [0, -0.18, 0] }),
+                smooth(t / 0.25),
+              );
+            // strikes: snap between lunges
+            const k = ((t - 0.25) / 0.3) % 1;
+            const lunge = st({
+              armL: { down: 1.0, fwd: 1.5, elbow: 0.1, twist: 0.5 },
+              armR: { down: 0.3, fwd: 0.6, elbow: 1.3 },
+              spine: [0.45, -0.5, 0],
+              legL: { lift: 0.9, knee: 0.9 },
+              legR: { lift: -0.5, knee: 0.3 },
+              hip: [0, -0.1, 0.05],
+            });
+            const lunge2 = st({
+              armR: { down: 1.0, fwd: 1.5, elbow: 0.1, twist: -0.5 },
+              armL: { down: 0.3, fwd: 0.6, elbow: 1.3 },
+              spine: [0.45, 0.5, 0],
+              legR: { lift: 0.9, knee: 0.9 },
+              legL: { lift: -0.5, knee: 0.3 },
+              hip: [0, -0.1, 0.05],
+            });
+            const idx = Math.floor((t - 0.25) / 0.3);
+            const p = idx % 2 === 0 ? lerpPose(lunge2, lunge, easeOut(Math.min(1, k * 4))) : lerpPose(lunge, lunge2, easeOut(Math.min(1, k * 4)));
+            if (t > 1.7) return lerpPose(p, st(), smooth((t - 1.7) / 0.2));
+            return p;
+          },
+        },
+      ];
+    case 'archer': {
+      // drawing pose: bow arm straight forward, string hand at the cheek
+      const draw = (extra: PoseSpec = {}) =>
+        st({
+          armL: { down: 0.05, fwd: 1.45, elbow: 0.05, twist: 0, wrist: 0 },
+          armR: { down: 0.1, fwd: 1.1, elbow: 2.3, twist: 0.2 },
+          spine: [0, 0.75, 0],
+          chest: [0, 0.25, 0],
+          head: [0, -0.95, 0],
+          legL: { lift: 0.25, spread: 0.14, knee: 0.2 },
+          legR: { lift: -0.25, spread: 0.14, knee: 0.15 },
+          yaw: -0.15,
+          ...extra,
+        });
+      const release = st({
+        armL: { down: 0.05, fwd: 1.45, elbow: 0.05 },
+        armR: { down: -0.1, fwd: 0.3, elbow: 0.6, twist: 0.4 },
+        spine: [-0.05, 0.75, 0],
+        chest: [0, 0.25, 0],
+        head: [0, -0.95, 0],
+        legL: { lift: 0.25, spread: 0.14, knee: 0.2 },
+        legR: { lift: -0.25, spread: 0.14, knee: 0.15 },
+        yaw: -0.15,
+      });
+      return [
+        {
+          name: 'Attack',
+          duration: 0.62,
+          loop: false,
+          impact: 0.45,
+          pose: keys([
+            [0, st()],
+            [0.16, draw({ armR: { down: 0.1, fwd: 1.45, elbow: 1.0 } })],
+            [0.27, draw(), easeOut],
+            [0.3, release, easeOut],
+            [0.62, st()],
+          ]),
+        },
+        {
+          // Piercing Gale: lean back, long draw
+          name: 'Cast',
+          duration: 0.85,
+          loop: false,
+          impact: 0.6,
+          pose: keys([
+            [0, st()],
+            [0.25, draw({ spine: [-0.2, 0.75, 0], legR: { lift: -0.4, knee: 0.4 }, hip: [0, -0.04, -0.03] })],
+            [0.5, draw({ spine: [-0.25, 0.8, 0], armR: { down: 0.1, fwd: 0.95, elbow: 2.45, twist: 0.3 }, legR: { lift: -0.45, knee: 0.45 }, hip: [0, -0.05, -0.04] })],
+            [0.53, { ...release, hip: [0, -0.04, -0.02] }, easeOut],
+            [0.85, st()],
+          ]),
+        },
+        {
+          // Thunderhead: shoot to the sky
+          name: 'Special',
+          duration: 1.1,
+          loop: false,
+          impact: 0.5,
+          pose: keys([
+            [0, st()],
+            [0.38, st({ armL: { down: -1.25, fwd: 0.9, elbow: 0.05 }, armR: { down: -0.7, fwd: 0.9, elbow: 2.2 }, spine: [-0.35, 0.3, 0], head: [-0.7, 0, 0], legL: { lift: 0.3, knee: 0.3 }, hip: [0, 0.02, 0] })],
+            [0.55, st({ armL: { down: -1.25, fwd: 0.9, elbow: 0.05 }, armR: { down: 0.4, fwd: -0.2, elbow: 0.3 }, spine: [-0.4, 0.3, 0], head: [-0.75, 0, 0], legL: { lift: 0.3, knee: 0.3 }, hip: [0, 0.05, 0] }), easeOut],
+            [1.1, st()],
+          ]),
+        },
+      ];
+    }
+    case 'druid':
+      return [
+        {
+          // flick a thornseed with the staff
+          name: 'Attack',
+          duration: 0.62,
+          loop: false,
+          impact: 0.42,
+          pose: keys([
+            [0, st()],
+            [0.22, st({ armR: { down: 0.3, fwd: 0.2, elbow: 1.4, twist: 0.6 }, spine: [-0.08, -0.3, 0] })],
+            [0.3, st({ armR: { down: 1.1, fwd: 1.4, elbow: 0.15, twist: -0.2 }, spine: [0.15, 0.25, 0], legR: { lift: 0.3, knee: 0.3 } }), easeIn],
+            [0.62, st()],
+          ]),
+        },
+        {
+          // Thornbind: raise the staff and drive it into the earth
+          name: 'Cast',
+          duration: 0.8,
+          loop: false,
+          impact: 0.48,
+          pose: keys([
+            [0, st()],
+            [0.3, st({ armR: { down: -0.9, fwd: 1.2, elbow: 0.8 }, armL: { down: 0.8, fwd: 0.6, elbow: 1.0 }, spine: [-0.2, 0, 0], head: [-0.25, 0, 0], hip: [0, 0.02, 0] })],
+            [0.42, st({ armR: { down: 1.2, fwd: 1.3, elbow: 0.5 }, armL: { down: 1.1, fwd: 0.4, elbow: 0.6 }, spine: [0.45, 0, 0], legL: { lift: 0.6, knee: 0.9 }, legR: { lift: -0.2, knee: 0.7 }, hip: [0, -0.1, 0.03] }), easeIn],
+            [0.8, st()],
+          ]),
+        },
+        {
+          // Verdant Sanctuary: open arms wide and lift off the ground
+          name: 'Special',
+          duration: 1.3,
+          loop: false,
+          impact: 0.55,
+          pose: keys([
+            [0, st()],
+            [0.25, st({ armL: { down: 1.3, fwd: 0.6, elbow: 1.2 }, armR: { down: 1.3, fwd: 0.6, elbow: 1.2 }, spine: [0.3, 0, 0], head: [0.3, 0, 0], legL: { lift: 0.3, knee: 0.6 }, legR: { lift: 0.3, knee: 0.6 }, hip: [0, -0.07, 0] })],
+            [0.6, st({ armL: { down: -0.45, fwd: 0.2, elbow: 0.1, wrist: -0.6 }, armR: { down: -0.45, fwd: 0.2, elbow: 0.1 }, spine: [-0.25, 0, 0], head: [-0.5, 0, 0], legL: { lift: 0.1, knee: 0.3, foot: 0.5 }, legR: { lift: 0.05, knee: 0.35, foot: 0.5 }, hip: [0, 0.12, 0] }), easeOut],
+            [1.0, st({ armL: { down: -0.4, fwd: 0.2, elbow: 0.1 }, armR: { down: -0.4, fwd: 0.2, elbow: 0.1 }, spine: [-0.22, 0, 0], head: [-0.45, 0, 0], legL: { lift: 0.1, knee: 0.3, foot: 0.5 }, legR: { lift: 0.05, knee: 0.35, foot: 0.5 }, hip: [0, 0.1, 0] })],
+            [1.3, st()],
+          ]),
+        },
+      ];
+  }
+}

@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="38%" r="75%">
+      <stop offset="0" stop-color="#ff9cc7"/>
+      <stop offset="0.45" stop-color="#7a4bb0"/>
+      <stop offset="1" stop-color="#1b1440"/>
+    </radialGradient>
+    <linearGradient id="gold" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#fff3c4"/>
+      <stop offset="0.5" stop-color="#ffc24a"/>
+      <stop offset="1" stop-color="#c46a12"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#bg)"/>
+  <g fill="#ffd6e8" opacity="0.85">
+    <ellipse cx="96" cy="120" rx="14" ry="9" transform="rotate(-30 96 120)"/>
+    <ellipse cx="420" cy="96" rx="12" ry="8" transform="rotate(25 420 96)"/>
+    <ellipse cx="404" cy="420" rx="14" ry="9" transform="rotate(-50 404 420)"/>
+    <ellipse cx="120" cy="404" rx="10" ry="7" transform="rotate(40 120 404)"/>
+  </g>
+  <text x="256" y="318" text-anchor="middle" font-family="Arial Black, Arial, Helvetica, sans-serif" font-weight="900" font-size="196" fill="#7a3a08" transform="translate(0 14)">3v3</text>
+  <text x="256" y="318" text-anchor="middle" font-family="Arial Black, Arial, Helvetica, sans-serif" font-weight="900" font-size="196" fill="url(#gold)">3v3</text>
+</svg>

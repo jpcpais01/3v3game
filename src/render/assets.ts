@@ -1,0 +1,129 @@
+/**
+ * Optional art drop-in. Everything listed in public/models/manifest.json is
+ * loaded; anything missing falls back to the procedural version.
+ *
+ * {
+ *   "heroes": {
+ *     "torvak": {
+ *       "file": "torvak.glb",          // unrigged T-pose mesh (auto-rigged on load)
+ *       "rotationY": 0,                 // radians, if the model doesn't face +Z
+ *       "landmarks": { "armY": 0.56 },  // optional rig overrides, fractions of height
+ *       "weapons": [ { "file": "torvak_sword.glb", "bone": "hand.R", "length": 0.6,
+ *                       "dir": [-0.1,0.55,0.83], "face": [1,0,0], "grip": 0.12 } ]
+ *     }
+ *   },
+ *   "map": { "file": "map.glb", "scale": 1, "position": [0,0,0], "rotationY": 0,
+ *            "shading": "lit" | "baked", "waterY": -1.05, "board": "tiles" | "overlay" }
+ * }
+ */
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { KTX2Loader } from 'three/examples/jsm/loaders/KTX2Loader.js';
+import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
+import type { HeroId } from '../sim/types';
+import type { LandmarkOverrides } from './autorig';
+import type { BoneName } from './rig';
+import type { TreeItem } from './island';
+
+export interface WeaponManifest {
+  file: string;
+  bone: BoneName;
+  /** model height (its +Y extent) in hero-height units */
+  length?: number;
+  /** stance-space direction the weapon's +Y (tip) points to */
+  dir?: [number, number, number];
+  /** stance-space direction the weapon's +Z (blade flat / shield front) roughly faces */
+  face?: [number, number, number];
+  /** where the hand holds it along +Y: 0 bottom … 1 top (default 0.12) */
+  grip?: number;
+  /** bone-local grip point (defaults to the middle of the fist) */
+  offset?: [number, number, number];
+  /** extra stance-space nudge of the grip point */
+  stanceOffset?: [number, number, number];
+  /** mirror on X (left-hand copy of a one-handed weapon) */
+  mirror?: boolean;
+}
+export interface HeroManifest {
+  file: string;
+  /** in-game height in world units (default: the stand-in's height) */
+  height?: number;
+  rotationY?: number;
+  landmarks?: LandmarkOverrides;
+  weapons?: WeaponManifest[];
+}
+export interface MapManifest {
+  file: string;
+  scale?: number;
+  position?: [number, number, number];
+  rotationY?: number;
+  shading?: 'lit' | 'baked';
+  waterY?: number;
+  board?: 'tiles' | 'overlay';
+  /** higher-resolution version (e.g. 4K textures), used on the "high" quality tier */
+  fileHD?: string;
+  /** "floating": open sky all around with clouds below (no water) */
+  sky?: 'water' | 'floating';
+  /** instanced trees placed on the map (world positions after the map transform) */
+  trees?: { file: string; items: TreeItem[] };
+  /** world y of the ground around the trees (petals fade out below it) */
+  groundY?: number;
+}
+export interface Manifest {
+  heroes: Partial<Record<HeroId, HeroManifest>>;
+  map: MapManifest | null;
+}
+
+const BASE = `${import.meta.env.BASE_URL}models/`;
+let loader: GLTFLoader | null = null;
+
+export function gltfLoader(renderer: THREE.WebGLRenderer) {
+  if (loader) return loader;
+  loader = new GLTFLoader();
+  loader.setMeshoptDecoder(MeshoptDecoder);
+  const ktx2 = new KTX2Loader().setTranscoderPath(`${import.meta.env.BASE_URL}basis/`).detectSupport(renderer);
+  loader.setKTX2Loader(ktx2);
+  return loader;
+}
+
+export async function loadManifest(): Promise<Manifest> {
+  try {
+    const r = await fetch(`${BASE}manifest.json`, { cache: 'no-cache' });
+    if (!r.ok) throw new Error(String(r.status));
+    const m = (await r.json()) as Manifest;
+    return { heroes: m.heroes ?? {}, map: m.map ?? null };
+  } catch {
+    return { heroes: {}, map: null };
+  }
+}
+
+export async function loadGLB(renderer: THREE.WebGLRenderer, file: string): Promise<THREE.Group> {
+  const g = await gltfLoader(renderer).loadAsync(BASE + file);
+  return g.scene;
+}
+
+/** Map GLB: receives shadows only; optional "baked" shading keeps painted light. */
+export async function loadMap(renderer: THREE.WebGLRenderer, m: MapManifest, hd = false): Promise<THREE.Object3D> {
+  const scene = await loadGLB(renderer, hd && m.fileHD ? m.fileHD : m.file).catch((e) => {
+    if (hd && m.fileHD) return loadGLB(renderer, m.file);
+    throw e;
+  });
+  scene.scale.setScalar(m.scale ?? 1);
+  if (m.position) scene.position.set(...m.position);
+  scene.rotation.y = m.rotationY ?? 0;
+  scene.traverse((o) => {
+    const mesh = o as THREE.Mesh;
+    if (!mesh.isMesh) return;
+    mesh.castShadow = false;
+    mesh.receiveShadow = true;
+    if (m.shading === 'baked') {
+      const src = mesh.material as THREE.MeshStandardMaterial;
+      mesh.material = new THREE.MeshLambertMaterial({
+        map: src.map ?? null,
+        color: new THREE.Color(0.62, 0.62, 0.62),
+        emissive: new THREE.Color(0.48, 0.48, 0.48),
+        emissiveMap: src.map ?? null,
+      });
+    }
+  });
+  return scene;
+}

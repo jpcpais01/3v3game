@@ -1,0 +1,211 @@
+{
+  "heroes": {
+    "torvak": {
+      "file": "torvak.glb",
+      "weapons": [
+        {
+          "file": "torvak_sword.glb",
+          "bone": "hand.R",
+          "length": 0.62,
+          "dir": [
+            -0.12,
+            0.55,
+            0.83
+          ],
+          "face": [
+            1,
+            0,
+            0
+          ],
+          "grip": 0.1
+        },
+        {
+          "file": "torvak_shield.glb",
+          "bone": "foreArm.L",
+          "length": 0.46,
+          "dir": [
+            0,
+            1,
+            -0.15
+          ],
+          "face": [
+            0,
+            0.15,
+            1
+          ],
+          "grip": 0.5,
+          "offset": [
+            0.07,
+            0,
+            0
+          ],
+          "stanceOffset": [
+            0,
+            0,
+            0.08
+          ]
+        }
+      ],
+      "height": 2.15
+    },
+    "cinderra": {
+      "file": "cinderra.glb",
+      "weapons": [
+        {
+          "file": "cinderra_staff.glb",
+          "bone": "hand.R",
+          "length": 0.9,
+          "dir": [
+            0.05,
+            1,
+            0.12
+          ],
+          "face": [
+            0,
+            0,
+            1
+          ],
+          "grip": 0.38
+        }
+      ],
+      "height": 2.2
+    },
+    "nyx": {
+      "file": "nyx.glb",
+      "weapons": [
+        {
+          "file": "nyx_dagger.glb",
+          "bone": "hand.R",
+          "length": 0.3,
+          "dir": [
+            -0.25,
+            0.25,
+            0.93
+          ],
+          "face": [
+            1,
+            0,
+            0
+          ],
+          "grip": 0.12
+        },
+        {
+          "file": "nyx_dagger.glb",
+          "bone": "hand.L",
+          "length": 0.3,
+          "dir": [
+            0.25,
+            0.25,
+            0.93
+          ],
+          "face": [
+            1,
+            0,
+            0
+          ],
+          "grip": 0.12,
+          "mirror": true
+        }
+      ],
+      "height": 2.2
+    },
+    "lyra": {
+      "file": "lyra.glb",
+      "weapons": [
+        {
+          "file": "lyra_bow.glb",
+          "bone": "hand.L",
+          "length": 0.62,
+          "dir": [
+            0,
+            1,
+            0
+          ],
+          "face": [
+            0.97,
+            0,
+            -0.24
+          ],
+          "grip": 0.5
+        }
+      ],
+      "height": 2.2
+    },
+    "sylvara": {
+      "file": "sylvara.glb",
+      "weapons": [
+        {
+          "file": "sylvara_staff.glb",
+          "bone": "hand.R",
+          "length": 0.72,
+          "dir": [
+            -0.18,
+            1,
+            0.12
+          ],
+          "face": [
+            0,
+            0,
+            1
+          ],
+          "grip": 0.3,
+          "stanceOffset": [
+            -0.06,
+            0,
+            0.06
+          ]
+        }
+      ],
+      "height": 2.35
+    }
+  },
+  "map": {
+    "file": "map.glb",
+    "scale": 11.2,
+    "position": [
+      0.17,
+      -1.467,
+      0.17
+    ],
+    "rotationY": 0,
+    "shading": "lit",
+    "board": "tiles",
+    "sky": "floating",
+    "groundY": -0.96,
+    "trees": {
+      "file": "tree.glb",
+      "items": [
+        {
+          "pos": [
+            6.13,
+            -1.02,
+            -6.75
+          ],
+          "height": 4.6,
+          "hue": 0.0,
+          "stretch": 1.05
+        },
+        {
+          "pos": [
+            -7.54,
+            -1.02,
+            -4.58
+          ],
+          "height": 5.3,
+          "hue": -0.035,
+          "stretch": 1.15
+        },
+        {
+          "pos": [
+            -6.89,
+            -1.02,
+            5.98
+          ],
+          "height": 4.1,
+          "hue": 0.04,
+          "stretch": 0.95
+        }
+      ]
+    }
+  }
+}
