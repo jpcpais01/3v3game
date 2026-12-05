@@ -955,14 +955,23 @@ export class Game {
     for (const u of alive) spread = Math.max(spread, u.view.group.position.distanceTo(c));
     const base = new THREE.Vector3(0, 0, m.myTeam === 0 ? -0.5 : 0.5);
     const goal = base.clone().lerp(c.setY(0), b.ended ? 0.75 : 0.32);
+    // special moves: a short push-in toward the caster
+    const sp = this.specialCam;
+    let punch = 0;
+    if (sp && performance.now() < sp.until) {
+      const k = (sp.until - performance.now()) / 900;
+      punch = Math.sin(Math.min(1, k) * Math.PI);
+      goal.lerp(sp.at, 0.45 * punch);
+    }
     goal.x = THREE.MathUtils.clamp(goal.x, -1.6, 1.6);
     goal.z = THREE.MathUtils.clamp(goal.z, -2.2, 2.2);
-    const k = 1 - Math.exp(-dt * 1.2);
+    const k = 1 - Math.exp(-dt * (1.2 + punch * 3));
     if (this.camFocus.lengthSq() === 0) this.camFocus.copy(base);
     this.camFocus.lerp(goal, k);
     this.engine.targetGoal = this.camFocus;
-    this.engine.setZoom(b.ended ? 0.62 : THREE.MathUtils.clamp(0.72 + spread * 0.05, 0.78, 0.92));
+    this.engine.setZoom(b.ended ? 0.62 : THREE.MathUtils.clamp(0.72 + spread * 0.05, 0.78, 0.92) - punch * 0.1);
   }
+  private specialCam: { at: THREE.Vector3; until: number } | null = null;
 
   private rosterEl: HTMLDivElement | null = null;
   private rosterBuilt = false;
@@ -1038,6 +1047,8 @@ export class Game {
 
   private specialBanner(u: Unit) {
     const m = this.match!;
+    const v = this.battle?.units[u.uid]?.view;
+    if (v) this.specialCam = { at: v.group.position.clone().setY(0), until: performance.now() + 900 };
     const ally = u.team === m.myTeam;
     const b = document.createElement('div');
     b.className = `special-banner ${ally ? '' : 'enemy'}`;
