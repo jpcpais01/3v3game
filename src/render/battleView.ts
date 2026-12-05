@@ -520,7 +520,6 @@ export class BattleView {
         const v = this.uv(e.src).view;
         const def = e.slot === 'ability' ? u.def.ability : u.def.special;
         v.playOnce(e.slot === 'ability' ? 'Cast' : 'Special', def.castTime);
-        this.overhead.chip(e.src, def.name, e.slot);
         if (e.slot === 'special') {
           this.specialStart(u);
           this.hooks.onSpecial?.(u);
