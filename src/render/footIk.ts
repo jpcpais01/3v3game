@@ -42,6 +42,10 @@ export interface LegState {
   planted: boolean;
   lock: THREE.Vector3;
   w: number;
+  /** facing when the foot was planted (turning far from it triggers a re-step) */
+  plantYaw: number;
+  /** an in-progress corrective step: lifts off the old lock and sets down under the hip */
+  step: { from: THREE.Vector3; t: number } | null;
 }
 
 export class FootIK {
@@ -60,7 +64,7 @@ export class FootIK {
       const a = thigh.getWorldPosition(new THREE.Vector3());
       const b = shin.getWorldPosition(new THREE.Vector3());
       const c = foot.getWorldPosition(new THREE.Vector3());
-      this.legs.push({ thigh, shin, foot, ankleH: Math.max(0, c.y - gy), len: a.distanceTo(b) + b.distanceTo(c), planted: false, lock: new THREE.Vector3(), w: 0 });
+      this.legs.push({ thigh, shin, foot, ankleH: Math.max(0, c.y - gy), len: a.distanceTo(b) + b.distanceTo(c), planted: false, lock: new THREE.Vector3(), w: 0, plantYaw: 0, step: null });
     }
   }
 
@@ -85,13 +89,34 @@ export class FootIK {
       const ground = groundY + l.ankleH;
       l.foot.getWorldPosition(_C);
       const h = _C.y - ground;
-      if (l.planted) {
+      const other = this.legs[1 - i];
+      if (l.step) {
+        // corrective step in flight: arc from the old lock to where the animation wants the foot
+        l.step.t += dt / 0.2;
+        const st = Math.min(1, l.step.t);
+        const e = st * st * (3 - 2 * st);
+        l.lock.copy(l.step.from).lerp(_B.set(_C.x, ground, _C.z), e);
+        l.lock.y = ground + Math.sin(Math.PI * st) * height * 0.06;
+        if (st >= 1) {
+          l.step = null;
+          l.lock.y = ground;
+          l.plantYaw = yaw;
+        }
+      } else if (l.planted) {
         const drift = Math.hypot(_C.x - l.lock.x, _C.z - l.lock.z);
-        if (free || h > height * 0.08 || drift > l.len * 0.55) l.planted = false;
+        let dy = yaw - l.plantYaw;
+        dy = Math.abs(Math.atan2(Math.sin(dy), Math.cos(dy)));
+        if (free || h > height * 0.08 || drift > l.len * 0.75) l.planted = false;
+        else if ((dy > 0.55 || drift > l.len * 0.3) && other && !other.step && other.w > 0.8) {
+          // turned or got shoved too far from the planted foot: take a small step
+          l.step = { from: l.lock.clone(), t: 0 };
+        }
       } else if (!free && h < height * 0.05) {
         l.planted = true;
         l.lock.set(_C.x, ground, _C.z);
+        l.plantYaw = yaw;
       }
+      if (free) l.step = null;
       l.w += ((l.planted ? 1 : 0) - l.w) * k;
       // target: the animated ankle, never below the floor, pulled to the lock while planted
       _T.copy(_C);

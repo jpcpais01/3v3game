@@ -847,13 +847,16 @@ function styleClips(style: AnimStyle, st: (o?: PoseSpec) => Pose): ClipSpec[] {
           pose: (t) => {
             const k = Math.min(1, t / 0.55);
             const spin = easeOut(k) * TAU;
+            // low whirling crouch: blades held out and trailing the spin, body tilted into it
             const base = st({
-              armL: { down: 0.2, fwd: 0.6, elbow: 0.2 },
-              armR: { down: 0.2, fwd: 0.6, elbow: 0.2 },
-              spine: [0.3, 0, 0],
-              legL: { lift: 0.4, knee: 0.9, spread: 0.25 },
-              legR: { lift: 0.4, knee: 0.9, spread: 0.25 },
-              hip: [0, -0.1, 0],
+              armL: { down: 0.65, fwd: -0.35, elbow: 0.55, twist: 0.4, wrist: 0.5 },
+              armR: { down: 0.55, fwd: 0.55, elbow: 0.45, twist: -0.4, wrist: 0.5 },
+              spine: [0.42, 0, 0.12],
+              chest: [0.1, -0.25, 0],
+              head: [-0.35, 0.2, 0],
+              legL: { lift: 0.45, knee: 0.95, spread: 0.28 },
+              legR: { lift: 0.25, knee: 0.85, spread: 0.28 },
+              hip: [0, -0.12, 0],
             });
             const back = st();
             const blend = smooth(Math.max(0, (t - 0.55) / 0.15));
