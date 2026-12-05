@@ -548,7 +548,8 @@ export class HeroView {
     // into the character's frame: forward = (sin yaw, cos yaw), left = (cos yaw, -sin yaw)
     const fwd = px * Math.sin(this.yaw) + pz * Math.cos(this.yaw);
     const side = px * Math.cos(this.yaw) - pz * Math.sin(this.yaw);
-    const s = Math.min(1.2, strength);
+    const s = Math.min(1.2, strength) * (0.85 + Math.random() * 0.3); // no two flinches alike
+    this.giveV += 1.1 * s; // the knees buckle a touch under the blow
     this.hitRotVel.x += fwd * 8 * s; // pushed back → lean back (x > 0 leans forward)
     this.hitRotVel.y += side * 7 * s;
     this.kbVel.x += px * 5 * s;
@@ -572,6 +573,8 @@ export class HeroView {
   private swingV = 0;
   // turns: eyes and chest arrive first, the hips follow (the yaw still to go)
   private turnLeft = 0;
+  private moving = false;
+  private peak = 0;
   /** set while squared up to a foe: melee fighters stay light on their knees */
   combat = false;
   private ready = 0;
@@ -685,6 +688,20 @@ export class HeroView {
       this.lastPos.copy(pos);
     }
     const speed = this.speed;
+    // footwork: a small dip as the body pushes off, and a braking dip (more after a sprint) as it stops
+    if (!this.dead) {
+      if (!this.moving && speed > 1.2) {
+        this.moving = true;
+        this.peak = speed;
+        this.giveV += 1.3;
+      } else if (this.moving) {
+        this.peak = Math.max(this.peak, speed);
+        if (speed < Math.max(0.35, this.peak * 0.4)) {
+          this.moving = false;
+          this.giveV += 0.8 + 1.4 * Math.min(1, this.peak / 4);
+        }
+      }
+    }
     // ── hit-stop
     let adt = dt;
     if (this.freeze > 0) {
