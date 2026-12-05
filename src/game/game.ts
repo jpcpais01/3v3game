@@ -660,8 +660,9 @@ export class Game {
     this.arena.setPerspective(m.myTeam);
     // landscape: lift the board above the card tray
     const wide = innerWidth > innerHeight;
-    this.engine.setShot(47, new THREE.Vector3(0, 0, wide ? (m.myTeam === 0 ? 1.6 : -1.6) : 0.4 * (m.myTeam === 0 ? 1 : -1)));
-    this.engine.setZoom(wide ? 0.95 : 1);
+    const short = wide && innerHeight < 520;
+    this.engine.setShot(47, new THREE.Vector3(0, 0, (short ? 1.35 : wide ? 1.6 : 0.4) * (m.myTeam === 0 ? 1 : -1)));
+    this.engine.setZoom(short ? 0.84 : wide ? 0.95 : 1);
     this.arena.setSeamIntensity(1);
     this.waitingForOpp = false;
     this.planner?.dispose();

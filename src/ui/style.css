@@ -525,3 +525,27 @@ button { font-family: inherit; color: inherit; border: 0; background: none; curs
 .callout.enemy b { background-image: linear-gradient(180deg, #fff, #ffb0b8 50%, #d0283c); filter: drop-shadow(0 3px 0 #4a0a14) drop-shadow(0 0 22px rgba(255, 70, 90, 0.85)); }
 .callout small { display: block; margin-top: 2px; font: 700 12px var(--cond); letter-spacing: 0.34em; text-transform: uppercase; color: rgba(255, 255, 255, 0.85); text-shadow: 0 1px 4px #000; }
 @keyframes callIn { 0% { opacity: 0; transform: scale(1.8); } 14% { opacity: 1; transform: scale(1); } 80% { opacity: 1; transform: scale(1.02); } 100% { opacity: 0; transform: scale(1.06) translateY(-8px); } }
+
+/* ───────── short landscape phones: menu as a single action row, heroes stay in view ───────── */
+@media (orientation: landscape) and (max-height: 520px) {
+  .menu-screen { padding: calc(10px + var(--safe-t)) 24px calc(12px + var(--safe-b)); }
+  .menu-screen .logo { flex-direction: row; align-items: baseline; gap: 0.28em; font-size: min(11vh, 52px); }
+  .menu-screen .logo .l1 { font-size: 1em; letter-spacing: 0.01em; margin-right: 0; line-height: 0.92; }
+  .menu-screen .tagline { margin-top: 4px; font-size: 10px; }
+  .menu-screen .title-block { margin-top: -6px; }
+  .menu-screen .menu { width: min(780px, 100%); display: grid; grid-template-columns: 1.35fr 1fr 1fr auto; align-items: center; gap: 12px; }
+  .menu-screen .menu .row { display: contents; }
+  .menu-screen .btn.hero-btn { min-height: 54px; font-size: 19px; }
+  .menu-screen .dock { margin: 0; gap: 12px; }
+  .menu-screen .dock button { font-size: 0; gap: 0; }
+  .menu-screen .dock button span.i { width: 40px; height: 40px; }
+  .menu-screen .version { display: none; }
+}
+@media (orientation: landscape) and (max-height: 520px) {
+  .tray { display: flex; align-items: center; justify-content: center; gap: 18px; padding: 16px 16px calc(8px + var(--safe-b)); }
+  .tray::before { top: 8px; }
+  .tray .cards { margin: 0; }
+  .tray .card { width: min(8.4vw, 70px); }
+  .tray-actions .btn { width: 230px; min-height: 52px; }
+  .plan-hint { top: calc(68px + var(--safe-t)); }
+}
