@@ -748,7 +748,9 @@ export class HeroView {
       let sum = 0;
       for (const n of LOOPS) {
         const goal = n === 'Run' ? runTarget : n === 'Idle' ? (this.loop === 'Idle' || this.loop === 'Run' ? 1 - runTarget : 0) : this.loop === n ? 1 : 0;
-        this.loopV[n] += (om * om * (goal - this.loopW[n]) - 2 * om * this.loopV[n]) * h;
+        // (the cheer raises the arms ~3 rad: it gets a slower blend so they rise instead of snapping up)
+        const o = n === 'Victory' ? 5.5 : om;
+        this.loopV[n] += (o * o * (goal - this.loopW[n]) - 2 * o * this.loopV[n]) * h;
         this.loopW[n] = THREE.MathUtils.clamp(this.loopW[n] + this.loopV[n] * h, 0, 1);
         sum += this.loopW[n];
       }
