@@ -139,6 +139,14 @@ function arcLerp(shoulder: THREE.Vector3, a: THREE.Vector3, b: THREE.Vector3, t:
   return shoulder.clone().addScaledVector(dir, la + (lb - la) * t);
 }
 
+/** Ease `v` toward `to` (fraction k) without moving faster than `maxStep` this frame. */
+function follow(v: THREE.Vector3, to: THREE.Vector3, k: number, maxStep: number) {
+  const step = to.clone().sub(v).multiplyScalar(k);
+  const l = step.length();
+  if (l > maxStep) step.multiplyScalar(maxStep / l);
+  v.add(step);
+}
+
 const sstep = (a: number, b: number, x: number) => {
   const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
   return t * t * (3 - 2 * t);
@@ -150,6 +158,8 @@ export class Archery {
   private w = 0;
   private hold = 0;
   private lastP = 1;
+  private poleOk = false;
+  private strPoleS = new THREE.Vector3();
   private memoL: ArmMemo = { u: new THREE.Quaternion(), f: new THREE.Quaternion(), p: new THREE.Vector3(), ok: false };
   private memoR: ArmMemo = { u: new THREE.Quaternion(), f: new THREE.Quaternion(), p: new THREE.Vector3(), ok: false };
   private lastT = new THREE.Vector3();
@@ -252,13 +262,14 @@ export class Archery {
       p = this.lastP;
       if (target) target = this.lastT; // keep aiming where the shot went while the arms come down
     }
-    const raise = sstep(0, i * 0.35, p);
+    const raise = sstep(0, i * 0.5, p);
     const raw = active ? raise : 0;
     this.shape = raw >= this.shape ? raw : Math.max(raw, this.shape - dt / 0.36);
     const w = this.w * sstep(0, 1, this.shape);
     if (w < 0.002 || !target) {
       this.arrow.visible = false;
       this.smoothed = false;
+      this.poleOk = false;
       this.memoL.ok = this.memoR.ok = false;
       return;
     }
@@ -289,9 +300,9 @@ export class Archery {
     this.bowHand.y -= L * 0.06 * after;
     const bowPole = new THREE.Vector3().copy(UP).multiplyScalar(-1).addScaledVector(side, 0.5);
     // smoothed hand targets: back-to-back shots and the release snap stay continuous
-    const ks = 1 - Math.exp(-dt * 24);
+    const ks = 1 - Math.exp(-dt * 14);
     if (!this.smoothed) this.bowS.copy(this.bowHand);
-    else this.bowS.lerp(this.bowHand, ks);
+    else follow(this.bowS, this.bowHand, ks, 3.2 * (scale / 2) * dt);
     const bowT = arcLerp(sL, animHandL, this.bowS, w);
     const back = this.aim.clone().multiplyScalar(-0.25).addScaledVector(UP, -0.1);
     bowPole.normalize().multiplyScalar(w).addScaledVector(animPoleL, 1 - w).addScaledVector(back, 1 - w);
@@ -322,10 +333,14 @@ export class Archery {
     }
     const strPole = new THREE.Vector3().copy(this.aim).multiplyScalar(-1).addScaledVector(side, -0.6).addScaledVector(UP, 0.25 + 0.35 * draw);
     if (!this.smoothed) this.nockS.copy(this.nock);
-    else this.nockS.lerp(this.nock, ks);
+    else follow(this.nockS, this.nock, ks, 3.2 * (scale / 2) * dt);
     this.smoothed = true;
     const strT = arcLerp(b['upperArm.R'].getWorldPosition(new THREE.Vector3()), animHandR, this.nockS, w);
-    strPole.normalize().multiplyScalar(w).addScaledVector(animPoleR, 1 - w).addScaledVector(back, 1 - w);
+    // the elbow lift follows the draw, which restarts at 0 on every shot: smooth it like the targets
+    if (!this.poleOk) this.strPoleS.copy(strPole.normalize());
+    else this.strPoleS.lerp(strPole.normalize(), ks);
+    this.poleOk = true;
+    strPole.copy(this.strPoleS).normalize().multiplyScalar(w).addScaledVector(animPoleR, 1 - w).addScaledVector(back, 1 - w);
     solveTwoBone(b['upperArm.R'], b['foreArm.R'], b['hand.R'], strT, strPole, sw, this.memoR);
     // string fingers open on the release
     const fr = b['fingers.R'];
