@@ -48,6 +48,7 @@ interface UnitVis {
   tauntUntil: number;
   hiddenUntil: number;
   emitAcc: number;
+  stepAcc?: number;
 }
 
 export interface BattleHooks {
@@ -62,6 +63,7 @@ const CORE_GEO = new THREE.IcosahedronGeometry(1, 1);
 export class BattleView {
   battle: Battle;
   units: UnitVis[] = [];
+  private lookTmp = Array.from({ length: 12 }, () => new THREE.Vector3());
   speed = 1;
   playing = false;
   private acc = 0;
@@ -234,6 +236,19 @@ export class BattleView {
       v.fx.uDissolveColor.value.set('#b36bff');
     } else {
       vis.shield?.set(0);
+    }
+    // look at the current target (or the nearest enemy)
+    if (u.alive) {
+      const tv = u.target >= 0 && this.battle.units[u.target]?.alive ? this.units[u.target].view : null;
+      v.lookTarget = tv ? this.lookTmp[i].copy(tv.group.position).setY(tv.height * 0.85) : null;
+      // footfall dust while running
+      if (v.speed > 1.2) {
+        vis.stepAcc = (vis.stepAcc ?? 0) + dt * v.speed;
+        if (vis.stepAcc > 1.1) {
+          vis.stepAcc = 0;
+          this.vfx.emit({ pos: v.group.position.clone().setY(0.28), spread: 0.15, spreadY: 0.02, up: 0.35, life: [0.35, 0.6], size: [0.18, 0.45], color: '#e8dccb', alpha: [0.35, 0], frame: FRAME.smoke, additive: false, drag: 2 }, 2);
+        }
+      }
     }
     v.update(dt);
     // overhead bar
@@ -544,15 +559,14 @@ export class BattleView {
         this.vfx.ring(p, '#ffd36a', r, 0.6, 0.4);
         this.vfx.ring(p, '#ffffff', r * 0.7, 0.4, 0.25);
         this.vfx.decal(p, '#ffcf6a', r, 0.9, 0.6);
-        this.vfx.pillar(p, '#ffd36a', 0.7, 6, 1.1);
-        this.vfx.explosion(p, '#ffd36a', '#ffe7b0', 0.7);
+        this.vfx.pillar(p, '#ffd36a', 0.5, 5, 0.9);
         // golden star dome
         const dome = new THREE.Mesh(
           new THREE.SphereGeometry(r, 32, 16, 0, Math.PI * 2, 0, Math.PI / 2),
           new THREE.ShaderMaterial({
             uniforms: { uT: { value: 0 } },
             vertexShader: `varying vec3 vN; varying vec3 vV; varying vec3 vP; void main(){ vP = position; vec4 mv = modelViewMatrix*vec4(position,1.0); vN = normalMatrix*normal; vV = -mv.xyz; gl_Position = projectionMatrix*mv; }`,
-            fragmentShader: `uniform float uT; varying vec3 vN; varying vec3 vV; varying vec3 vP; void main(){ float f = pow(1.0 - abs(dot(normalize(vN), normalize(vV))), 2.0); float rings = 0.5 + 0.5*sin(vP.y*10.0 - uT*20.0); float a = (f*1.2 + rings*0.08) * (1.0-uT); gl_FragColor = vec4(vec3(1.0,0.78,0.35)*a*0.9, 1.0); }`,
+            fragmentShader: `uniform float uT; varying vec3 vN; varying vec3 vV; varying vec3 vP; void main(){ float f = pow(1.0 - abs(dot(normalize(vN), normalize(vV))), 2.0); float rings = 0.5 + 0.5*sin(vP.y*10.0 - uT*20.0); float a = (f*1.1 + rings*0.06) * (1.0-uT); gl_FragColor = vec4(vec3(1.0,0.72,0.3)*a*0.5, 1.0); }`,
             transparent: true,
             depthWrite: false,
             blending: THREE.AdditiveBlending,
@@ -571,7 +585,7 @@ export class BattleView {
           this.vfx.lightning(this.chest(e.src!), () => this.chest(en.uid), '#ffb347', 0.45, 0.08, 8);
         }
         this.engine.shake(0.45);
-        this.engine.flash(0.3);
+        this.engine.flash(0.15);
         sfx.play('slam');
         break;
       }
@@ -597,7 +611,7 @@ export class BattleView {
         // the meteor: a molten rock falling from the sky
         const rock = new THREE.Mesh(
           new THREE.IcosahedronGeometry(0.55, 1),
-          new THREE.MeshStandardMaterial({ color: '#2a1510', emissive: '#ff5a10', emissiveIntensity: 2.6, roughness: 0.8, flatShading: true }),
+          new THREE.MeshStandardMaterial({ color: '#3a1d14', emissive: '#ff4a08', emissiveIntensity: 1.1, roughness: 0.75, flatShading: true }),
         );
         const start = p.clone().add(new THREE.Vector3(-6, 16, -5));
         rock.position.copy(start);
@@ -770,7 +784,7 @@ export class BattleView {
         const p = at(e.x, e.z);
         const r = e.r ?? 2.8;
         const dur = e.dur ?? 4;
-        this.vfx.decal(p, '#5fe08a', r, dur, 0.35);
+        this.vfx.decal(p, '#5fe08a', r, dur, 0.2);
         this.vfx.ring(p, '#c8ffd0', r, 0.7, 0.35);
         this.vfx.pillar(p, '#7dff9a', r * 0.5, 5, 1.2);
         this.vfx.follow(dur, () => {

@@ -416,6 +416,10 @@ export class HeroView {
     this.flashGoal = 1;
   }
 
+  /** World point the head should turn toward (camera, target); null = straight ahead. */
+  lookTarget: THREE.Vector3 | null = null;
+  private look = new THREE.Vector2();
+
   /** Drop-in when placed on the board: falls, lands with a squash. */
   land(height = 0.9) {
     this.lift = height;
@@ -543,6 +547,26 @@ export class HeroView {
       sp.rotation.z += fl.y * 0.3;
       ch.rotation.z += fl.y * 0.35;
       hd.rotation.z += fl.y * 0.3;
+      // head turns toward what the hero is looking at (bounded, eased)
+      let ly = 0;
+      let lp = 0;
+      if (this.lookTarget) {
+        const dx = this.lookTarget.x - this.group.position.x;
+        const dz = this.lookTarget.z - this.group.position.z;
+        let a = Math.atan2(dx, dz) - this.yaw;
+        a = Math.atan2(Math.sin(a), Math.cos(a));
+        ly = THREE.MathUtils.clamp(a, -1.0, 1.0) * (Math.abs(a) > 2.2 ? 0 : 1);
+        const dist = Math.hypot(dx, dz);
+        lp = THREE.MathUtils.clamp(-Math.atan2(this.lookTarget.y - this.height * 0.9, dist), -0.35, 0.3);
+      }
+      const kl = 1 - Math.exp(-dt * 5);
+      this.look.x += (ly - this.look.x) * kl;
+      this.look.y += (lp - this.look.y) * kl;
+      const nk = this.bones['neck'];
+      if (nk) nk.rotation.y += this.look.x * 0.4;
+      hd.rotation.y += this.look.x * 0.5;
+      ch.rotation.y += this.look.x * 0.15;
+      hd.rotation.x += this.look.y * 0.7;
       // overlapping action: the head counters the body lean a little, lagging behind it
       hd.rotation.x -= this.lean.x * 0.5;
       hd.rotation.z -= this.lean.y * 0.4;

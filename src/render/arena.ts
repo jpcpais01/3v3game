@@ -268,7 +268,11 @@ export class Arena {
   }
 
   // ─────────────────────────────── hex board ───────────────────────────────
+  private overlayOnly = false;
+  private boardBase = { value: 0 };
   private buildBoard(overlayOnly: boolean) {
+    this.overlayOnly = overlayOnly;
+    this.boardBase.value = overlayOnly ? 0.35 : 0;
     const n = COLS * ROWS;
     // glowing seams under the tiles
     this.seamMat = new THREE.ShaderMaterial({
@@ -364,7 +368,7 @@ export class Arena {
       transparent: true,
       depthWrite: false,
       blending: THREE.AdditiveBlending,
-      uniforms: { uTime: G.uTime, uBase: { value: overlayOnly ? 0.35 : 0.0 } },
+      uniforms: { uTime: G.uTime, uBase: this.boardBase },
       vertexShader: /* glsl */ `
         attribute float aGlow; attribute vec3 aCol; attribute float aFill;
         varying float vG; varying vec3 vC; varying float vF;
@@ -374,7 +378,7 @@ export class Arena {
         uniform float uTime; uniform float uBase; varying float vG; varying vec3 vC; varying float vF;
         void main(){
           float g = max(vG, uBase);
-          float a = vF > 0.5 ? g*0.22 : g*(0.85 + 0.15*sin(uTime*5.0));
+          float a = vF > 0.5 ? vG*0.22 + uBase*0.05 : g*(0.85 + 0.15*sin(uTime*5.0));
           gl_FragColor = vec4(vC * a * 2.2, 1.0);
         }`,
     });
@@ -395,8 +399,11 @@ export class Arena {
 
   /** Board colours are relative to the viewer: your half is always blue. */
   private persp = 0;
+  private static readonly DIM_ENEMY = TEAM_COLORS.map((c) => c.clone().multiplyScalar(0.5));
   private rowColor(row: number) {
-    return TEAM_COLORS[(row < 3 ? 0 : 1) ^ this.persp];
+    // your half reads clearly; the enemy half is a quieter hint of red
+    const t = (row < 3 ? 0 : 1) ^ this.persp;
+    return t === this.persp ? TEAM_COLORS[t] : Arena.DIM_ENEMY[t];
   }
   setPerspective(team: number) {
     if (this.persp === team) return;
@@ -427,6 +434,8 @@ export class Arena {
   }
   setSeamIntensity(v: number) {
     this.seamMat.uniforms.uIntensity.value = v;
+    // hex outlines: clear while planning, a faint guide during the fight
+    if (this.overlayOnly) this.boardBase.value = 0.35 * Math.min(1, v * v);
   }
 
   // ─────────────────────────────── props ───────────────────────────────

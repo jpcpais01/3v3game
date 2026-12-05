@@ -286,7 +286,8 @@ void main(){
   float fill = uFill * (0.18 + 0.12 * sin(uTime * 10.0)) * (1.0 - r * 0.4);
   float runes = (0.5 + 0.5 * sin(a * 12.0 + uTime * 3.0)) * smoothstep(0.75, 0.8, r) * (1.0 - smoothstep(0.85, 0.88, r)) * 0.6;
   float k = (edge * 1.4 + inner + fill + runes + sweep * 0.8) * uAlpha;
-  gl_FragColor = vec4(uColor * k * 1.8, 1.0);
+  // the arena floor is pale stone: keep additive light restrained so heroes stay readable
+  gl_FragColor = vec4(uColor * k * 1.05, 1.0);
 }`;
 
 const PILLAR_FS = /* glsl */ `
