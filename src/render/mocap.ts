@@ -135,7 +135,8 @@ const STYLE_MOCAP: Record<AnimStyle, Partial<Record<string, Use>>> = {
   druid: {
     Idle: { src: 'Idle_Loop', stand: 0.8 },
     Run: { src: 'Jog', keep: ARM_R, stand: 0.2, bend: 0.45 }, // the scepter is carried steady
-    Attack: { src: 'OverhandThrow', from: 0.15, impact: 0.26, torso: 0.55, stand: 0.5 },
+    // the seed is thrown with the free hand; the scepter arm keeps its hand-authored point
+    Attack: { src: 'OverhandThrow', from: 0.15, impact: 0.26, mirror: true, keep: ARM_R, torso: 0.55, stand: 0.5 },
     // the sprite does a little happy dance
     Victory: { src: 'Dance', stand: 0.6 },
     Cast: { src: 'PlantSeed', from: 0.5, to: 2.2, impact: 0.45, stand: 0.3 },
