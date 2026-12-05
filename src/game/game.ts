@@ -576,8 +576,10 @@ export class Game {
     this.vfx.clear();
     this.engine.setYaw(m.myTeam === 1 ? Math.PI : 0);
     this.arena.setPerspective(m.myTeam);
-    this.engine.setShot();
-    this.engine.setZoom(1);
+    // landscape: lift the board above the card tray
+    const wide = innerWidth > innerHeight;
+    this.engine.setShot(47, new THREE.Vector3(0, 0, wide ? (m.myTeam === 0 ? 1.6 : -1.6) : 0.4 * (m.myTeam === 0 ? 1 : -1)));
+    this.engine.setZoom(wide ? 0.95 : 1);
     this.arena.setSeamIntensity(1);
     this.waitingForOpp = false;
     this.planner?.dispose();

@@ -461,6 +461,16 @@ button { font-family: inherit; color: inherit; border: 0; background: none; curs
 @media (min-height: 760px) {
   .card { width: min(18.6vw, 104px); }
 }
+@media (orientation: landscape) and (max-height: 820px) {
+  .card { width: min(9vw, 84px); }
+  .cards { margin-bottom: 8px; }
+  .tray { padding-top: 14px; }
+  .btn.hero-btn { min-height: 56px; font-size: 20px; }
+}
+@media (max-width: 360px) {
+  .btn.hero-btn { font-size: 18px; letter-spacing: 0.06em; padding: 0 26px; }
+}
+.btn { white-space: nowrap; }
 @media (max-width: 350px) {
   .score .side { min-width: 88px; padding-right: 24px; }
   .score .side.enemy { padding-left: 24px; padding-right: 10px; }
