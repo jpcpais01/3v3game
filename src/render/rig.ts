@@ -374,7 +374,7 @@ function stance(style: AnimStyle): PoseSpec {
       };
     case 'mage':
       return {
-        armL: { down: 1.0, fwd: 0.45, elbow: 1.2, twist: 0.3, wrist: -0.4 }, // open palm with flame
+        armL: { down: 1.1, fwd: 0.5, elbow: 1.2, twist: -0.25, wrist: -0.4 }, // open palm with flame
         armR: { down: 1.25, fwd: 0.2, elbow: 0.9 }, // holding staff upright
         legL: { lift: 0.06, spread: 0.08, knee: 0.1 },
         legR: { lift: -0.04, spread: 0.06, knee: 0.08 },
@@ -406,7 +406,7 @@ function stance(style: AnimStyle): PoseSpec {
       };
     case 'druid':
       return {
-        armL: { down: 1.1, fwd: 0.25, elbow: 0.6, twist: 0.4, wrist: -0.5 },
+        armL: { down: 1.25, fwd: 0.2, elbow: 0.55, twist: -0.35, wrist: -0.3 },
         armR: { down: 1.2, fwd: 0.25, elbow: 1.0 },
         legL: { lift: 0.05, spread: 0.06, knee: 0.08 },
         legR: { spread: 0.06, knee: 0.05 },
