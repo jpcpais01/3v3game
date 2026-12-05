@@ -204,27 +204,36 @@ export class BattleView {
     for (let i = 0; i < n; i++) want[i] = (want[i] ?? new THREE.Vector2()).set(0, 0);
     const px = (i: number) => this.units[i].prev.x + (this.units[i].cur.x - this.units[i].prev.x) * alpha;
     const pz = (i: number) => this.units[i].prev.y + (this.units[i].cur.y - this.units[i].prev.y) * alpha;
-    for (let i = 0; i < n; i++) {
-      if (!this.battle.units[i].alive) continue;
-      for (let j = i + 1; j < n; j++) {
-        if (!this.battle.units[j].alive) continue;
-        // body radius from height; Torvak's plate armour is much broader than the others
-        const min = this.girth(i) + this.girth(j);
-        let dx = px(j) - px(i);
-        let dz = pz(j) - pz(i);
-        let d = Math.hypot(dx, dz);
-        if (d >= min) continue;
-        if (d < 1e-4) {
-          dx = i < j ? 1 : -1;
-          dz = 0;
-          d = 1;
+    // relax on the DISPLAYED positions (sim + offset) a few times: summing one-shot pushes from the sim
+    // positions let a third body cancel a pair's push (two knights in a pile-up still merged)
+    for (let iter = 0; iter < 4; iter++) {
+      for (let i = 0; i < n; i++) {
+        if (!this.battle.units[i].alive) continue;
+        for (let j = i + 1; j < n; j++) {
+          if (!this.battle.units[j].alive) continue;
+          // body radius from height; Torvak's plate armour is much broader than the others
+          const min = this.girth(i) + this.girth(j);
+          let dx = px(j) + want[j].x - px(i) - want[i].x;
+          let dz = pz(j) + want[j].y - pz(i) - want[i].y;
+          let d = Math.hypot(dx, dz);
+          if (d >= min) continue;
+          if (d < 1e-4) {
+            dx = i < j ? 1 : -1;
+            dz = 0;
+            d = 1;
+          }
+          const push = ((min - d) / 2) * 0.6;
+          want[i].x -= (dx / d) * push;
+          want[i].y -= (dz / d) * push;
+          want[j].x += (dx / d) * push;
+          want[j].y += (dz / d) * push;
         }
-        const push = ((min - d) / 2) * 0.9;
-        want[i].x -= (dx / d) * push;
-        want[i].y -= (dz / d) * push;
-        want[j].x += (dx / d) * push;
-        want[j].y += (dz / d) * push;
       }
+    }
+    // never shove a body more than its own width off its sim spot
+    for (let i = 0; i < n; i++) {
+      const cap = this.girth(i) * 1.2;
+      if (want[i].length() > cap) want[i].setLength(cap);
     }
     const k = 1 - Math.exp(-dt * 8);
     for (let i = 0; i < n; i++) this.units[i].sep.lerp(want[i], k);
