@@ -1007,22 +1007,8 @@ function styleClips(style: AnimStyle, st: (o?: PoseSpec) => Pose): ClipSpec[] {
         { name: 'Attack2', duration: 0.8, loop: false, impact: 0.55, pose: body(0.8, 0.55, 0.6, 0.06) },
         // Piercing Gale: deep stance, long draw, strong recoil
         { name: 'Cast', duration: 1.25, loop: false, impact: 0.66, pose: body(1.25, 0.66, 1.6, 0.16) },
-        {
-          // Thunderhead: shoot to the sky
-          name: 'Special',
-          duration: 1.1,
-          loop: false,
-          impact: 0.51,
-          pose: keys([
-            [0, st()],
-            [0.18, st({ armL: { down: 1.45, fwd: 1.3, elbow: 0.25 }, armR: { down: 1.1, fwd: 0.9, elbow: 1.6 }, spine: [0.18, 0, 0], head: [0.1, 0, 0], legL: { lift: 0.35, knee: 0.55 }, legR: { lift: 0.25, knee: 0.5 }, hip: [0, -0.06, 0] }), easeOut],
-            [0.4, st({ armL: { down: 1.5, fwd: 2.75, elbow: 0.05 }, armR: { down: -0.75, fwd: 0.55, elbow: 2.45, twist: 0.3 }, spine: [-0.32, 0.1, 0], chest: [-0.12, 0, 0], head: [-0.6, 0, 0], legL: { lift: 0.25, knee: 0.15 }, hip: [0, 0.01, 0] }), smooth],
-            [0.52, st({ armL: { down: 1.52, fwd: 2.8, elbow: 0.05 }, armR: { down: -0.85, fwd: 0.45, elbow: 2.55, twist: 0.35 }, spine: [-0.36, 0.12, 0], chest: [-0.14, 0, 0], head: [-0.65, 0, 0], legL: { lift: 0.25, knee: 0.15 }, hip: [0, 0.0, 0] })],
-            [0.56, st({ armL: { down: 1.45, fwd: 2.65, elbow: 0.1 }, armR: { down: 0.35, fwd: -0.45, elbow: 0.5, twist: 0.4 }, spine: [-0.42, 0.18, 0], chest: [-0.18, 0, 0], head: [-0.72, 0, 0], legL: { lift: 0.3, knee: 0.25 }, hip: [0, 0.03, -0.02] }), easeOut],
-            [0.8, st({ armL: { down: 1.4, fwd: 2.4, elbow: 0.15 }, armR: { down: 0.6, fwd: -0.3, elbow: 0.45 }, spine: [-0.3, 0.12, 0], head: [-0.5, 0, 0], legL: { lift: 0.25, knee: 0.2 }, hip: [0, 0.0, -0.01] })],
-            [1.1, st()],
-          ]),
-        },
+        // Thunderhead: shot straight up into the storm (aimed by render/archery.ts), leaning back into it
+        { name: 'Special', duration: 1.1, loop: false, impact: 0.51, pose: body(1.1, 0.51, 1.3, 0.22) },
       ];
     }
     case 'druid':

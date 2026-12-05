@@ -68,6 +68,8 @@ interface Use {
   drop?: number;
   /** pulls the feet toward the hip-width rest stance (0 = as captured; default 0.3 for loops) */
   narrow?: number;
+  /** spine/chest twist scale (default 0.75: big wind-ups never show the foe your back) */
+  twist?: number;
   /** neck/head rotation scale (default 0.6) */
   head?: number;
   /** max yaw (radians) the pelvis may turn away from the facing direction (default 0.55) */
@@ -82,10 +84,11 @@ const STYLE_MOCAP: Record<AnimStyle, Partial<Record<string, Use>>> = {
   knight: {
     Idle: { src: 'Idle_Shield_Loop', stand: 0.7 },
     Run: { src: 'Jog', stand: 0.2, bend: 0.45 },
-    Attack: { src: 'Sword_A', to: 1.05, impact: 0.24, stand: 0.45, yaw: 0.5 },
-    Attack2: { src: 'Sword_B', to: 1.15, impact: 0.24, stand: 0.45, yaw: 0.5 },
+    Attack: { src: 'Sword_A', to: 1.05, impact: 0.24, stand: 0.45, yaw: 0.38 },
+    Attack2: { src: 'Sword_B', to: 1.15, impact: 0.24, stand: 0.45, yaw: 0.38 },
     Attack3: { src: 'Sword_Attack', from: 0.1, to: 1.3, stand: 0.45, yaw: 0.5, torso: 0.8 },
-    Cast: { src: 'Shield_OneShot', impact: 0.3, stand: 0.5 },
+    // Bulwark Charge: drive in behind the shield
+    Cast: { src: 'Shield_Dash', impact: 0.45, stand: 0.5, bend: 0.6, yaw: 0.4 },
     Hit: { src: 'Hit_Chest', rate: 0.8, stand: 0.6 },
     Death: { src: 'Death', stand: 0, bend: 1, drop: 1, head: 1 },
   },
@@ -176,7 +179,7 @@ function readFrames(m: MocapClip, use: Use, f0: number, count: number, rest: Rec
       // reflection through the YZ plane: (x, y, z, w) -> (x, -y, -z, w)
       if (use.mirror) v.set(v.x, -v.y, -v.z, v.w);
       if (use.torso !== undefined && TORSO.has(bone)) v.slerp(_id, 1 - use.torso);
-      if (TORSO.has(bone)) unbend(v, use.bend ?? 0.55);
+      if (TORSO.has(bone)) unbend(v, use.bend ?? 0.55, bone === 'hips' ? 1 : use.twist ?? 0.75);
       list.push(v);
     }
     q.set(bone, list);
@@ -198,14 +201,15 @@ function readFrames(m: MocapClip, use: Use, f0: number, count: number, rest: Rec
 
 const _tw = new THREE.Quaternion();
 /** scales the swing (bend) part of a rotation, keeping its twist about the vertical axis */
-function unbend(q: THREE.Quaternion, k: number) {
-  if (k >= 0.999) return;
+function unbend(q: THREE.Quaternion, k: number, tw = 1) {
+  if (k >= 0.999 && tw >= 0.999) return;
   // swing-twist decomposition about local Y: twist = normalize(0, y, 0, w)
   const l = Math.hypot(q.y, q.w) || 1;
   _tw.set(0, q.y / l, 0, q.w / l);
   // q = swing * twist  ->  swing = q * twist⁻¹
   const swing = q.clone().multiply(_tw.clone().invert());
   swing.slerp(_id, 1 - k);
+  _tw.slerp(_id, 1 - tw);
   q.copy(swing.multiply(_tw));
 }
 

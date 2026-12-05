@@ -167,7 +167,7 @@ export class Archery {
     const dist = this.aim.length();
     this.aim.y += dist * 0.06;
     this.aim.normalize();
-    this.aim.y = THREE.MathUtils.clamp(this.aim.y, -0.35, 0.45);
+    this.aim.y = THREE.MathUtils.clamp(this.aim.y, -0.35, 0.9);
     this.aim.normalize();
     const side = new THREE.Vector3().crossVectors(UP, this.aim).normalize(); // points to the archer's left
     // bow hand: arm almost locked out along the aim line, a touch of follow-through after release
