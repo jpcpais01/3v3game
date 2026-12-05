@@ -510,6 +510,11 @@ export class HeroView {
       this.prevOne.a.stop();
       this.prevOne = null;
     }
+    if (name === 'Death') {
+      scale *= 0.86 + Math.random() * 0.26;
+      const sg = Math.abs(this.lastHitSide) > 0.2 ? Math.sign(this.lastHitSide) : Math.random() < 0.5 ? -1 : 1;
+      this.death = { t0: this.time, dur: (clip.duration - start) / scale, twist: sg * (0.2 + Math.random() * 0.65), tilt: (Math.random() - 0.5) * 0.3 };
+    }
     act.reset().setEffectiveTimeScale(scale).setEffectiveWeight(0).play();
     act.time = start;
     const dur = (clip.duration - start) / scale;
@@ -546,7 +551,11 @@ export class HeroView {
     this.hitRotVel.y += side * 7 * s;
     this.kbVel.x += px * 5 * s;
     this.kbVel.y += pz * 5 * s;
+    this.lastHitSide = side;
   }
+  private lastHitSide = 0;
+  // deaths vary: speed, a stagger-turn away from the killing blow and a sideways topple
+  private death = { t0: 0, dur: 1, twist: 0, tilt: 0 };
 
   private lastAttack = '';
   private glance = 0;
@@ -559,6 +568,11 @@ export class HeroView {
   // arms trail the body's accelerations (pendulum overlap on starts, stops and lunges)
   private swing = 0;
   private swingV = 0;
+  // knee give when the body lands (drop-in, knock-ups): sprung so it sinks, overshoots a touch and settles
+  private give = 0;
+  private giveV = 0;
+  private airY = 0;
+  private airV = 0;
   private boneList: THREE.Bone[] = [];
   private mixed: THREE.Quaternion[] = [];
   private archery: Archery | null = null;
@@ -798,6 +812,17 @@ export class HeroView {
           if (ua) rotWorldAxis(ua, _left, this.swing);
           if (fa) rotWorldAxis(fa, _left, drag);
         }
+        // landing: chest folds over the bending knees, head stays level, arms ride down a beat late
+        if (Math.abs(this.give) > 1e-3) {
+          const g = Math.max(-0.3, this.give);
+          rotWorldAxis(sp, _left, g * 0.22);
+          rotWorldAxis(ch, _left, g * 0.12);
+          rotWorldAxis(hd, _left, -g * 0.2);
+          for (const sd of ['L', 'R']) {
+            const ua = this.bones['upperArm.' + sd];
+            if (ua) rotWorldAxis(ua, _fwdA, (sd === 'L' ? -1 : 1) * -g * 0.25);
+          }
+        }
       }
       // look: turn the head (and a little of the chest) toward the target, measured against where
       // the chest points NOW (so it works on top of any animation), eased and capped
@@ -845,7 +870,17 @@ export class HeroView {
         hd.quaternion.copy(_pq2.invert().multiply(_hq));
       }
     }
-    this.model.rotation.set(dev || DBG.skip.has('lean') ? 0 : this.lean.x, this.yaw, dev || DBG.skip.has('lean') ? 0 : this.lean.y);
+    let dTw = 0;
+    let dTl = 0;
+    if (this.dead && !dev) {
+      // the turn leads (stagger), the topple follows as the body goes down
+      const u = Math.min(1, (this.time - this.death.t0) / Math.max(0.2, this.death.dur));
+      const e1 = Math.min(1, u / 0.55);
+      dTw = this.death.twist * e1 * e1 * (3 - 2 * e1);
+      const e2 = Math.max(0, Math.min(1, (u - 0.2) / 0.6));
+      dTl = this.death.tilt * e2 * e2 * (3 - 2 * e2);
+    }
+    this.model.rotation.set(dev || DBG.skip.has('lean') ? 0 : this.lean.x, this.yaw + dTw, (dev || DBG.skip.has('lean') ? 0 : this.lean.y) + dTl);
     let jx = 0;
     let jz = 0;
     if (this.freeze > 0 && this.freezeAmp > 0) {
@@ -866,7 +901,24 @@ export class HeroView {
     const sq = Math.max(-0.25, Math.min(0.25, this.squash * 0.035));
     this.model.scale.set(this.height * (1 + sq * 0.6), this.height * (1 - sq), this.height * (1 + sq * 0.6));
     const so = dev ? 0 : this.shift * 0.028 * this.height; // weight shift carries the body over the standing leg
-    this.model.position.set(this.kb.x * 0.12 + jx + Math.cos(this.yaw) * so, this.lift + this.hover * (0.25 + Math.sin(this.time * 6) * 0.05), this.kb.y * 0.12 + jz - Math.sin(this.yaw) * so);
+    const ay = this.lift + this.hover * (0.25 + Math.sin(this.time * 6) * 0.05);
+    {
+      // touch-down after any fall: the knees take the speed (foot IK plants the feet so the drop bends them)
+      const h = Math.min(dt, 0.05);
+      const vy = h > 0 ? (ay - this.airY) / h : 0;
+      if (this.airY > 0.02 && ay <= 0.01 && !this.dead) {
+        const sp = Math.min(9, Math.max(-this.airV, -vy, 2.5));
+        this.giveV += sp * 0.32;
+        this.ik.weight = Math.max(this.ik.weight, 0.9);
+      }
+      this.airV = vy;
+      this.airY = ay;
+      const wg = 10;
+      this.giveV += (-wg * wg * this.give - 2 * 0.5 * wg * this.giveV) * h;
+      this.give += this.giveV * h;
+    }
+    const drop = dev ? 0 : Math.max(-0.02, Math.min(0.1, this.give * 0.3)) * this.height;
+    this.model.position.set(this.kb.x * 0.12 + jx + Math.cos(this.yaw) * so, ay - drop, this.kb.y * 0.12 + jz - Math.sin(this.yaw) * so);
     // ── spell cast: torso wind-up, then the casting arm (needs the final body transform)
     if (this.cast && !dev) {
       this.cast.body(this.time, this.yaw);
