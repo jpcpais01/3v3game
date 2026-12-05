@@ -883,16 +883,20 @@ function styleClips(style: AnimStyle, st: (o?: PoseSpec) => Pose): ClipSpec[] {
           ]),
         },
         {
-          // summon the meteor: rise, arms to the sky, then point it down
+          // summon the meteor: rise, arms to the sky, a beat of tension, then point it down hard,
+          // overshoot and settle (no dead holds: every pose keeps drifting)
           name: 'Special',
           duration: 1.4,
           loop: false,
           impact: 0.6,
           pose: keys([
             [0, st()],
-            [0.45, st({ armL: { down: -1.2, fwd: 0.6, elbow: 0.2 }, armR: { down: -1.0, fwd: 0.6, elbow: 0.3 }, spine: [-0.3, 0, 0], head: [-0.6, 0, 0], legL: { lift: 0.1, knee: 0.2 }, hip: [0, 0.05, 0] })],
-            [0.62, st({ armL: { down: 1.0, fwd: 1.3, elbow: 0 }, armR: { down: 1.3, fwd: 0.6, elbow: 0.8 }, spine: [0.3, 0, 0], head: [0.2, 0, 0], legL: { lift: 0.5, knee: 0.5 }, hip: [0, -0.04, 0.03] }), easeIn],
-            [1.1, st({ armL: { down: 1.05, fwd: 1.25, elbow: 0 }, spine: [0.28, 0, 0], legL: { lift: 0.5, knee: 0.5 }, hip: [0, -0.04, 0.03] })],
+            [0.4, st({ armL: { down: -1.15, fwd: 0.6, elbow: 0.25 }, armR: { down: -0.95, fwd: 0.6, elbow: 0.35 }, spine: [-0.28, 0, 0], head: [-0.55, 0, 0], legL: { lift: 0.1, knee: 0.2 }, hip: [0, 0.05, 0] })],
+            [0.5, st({ armL: { down: -1.3, fwd: 0.42, elbow: 0.15 }, armR: { down: -1.08, fwd: 0.45, elbow: 0.3 }, spine: [-0.36, 0, 0], head: [-0.65, 0, 0], legL: { lift: 0.08, knee: 0.15, foot: 0.3 }, legR: { foot: 0.3 }, hip: [0, 0.075, 0] })],
+            [0.62, st({ armL: { down: 1.0, fwd: 1.3, elbow: 0 }, armR: { down: 1.3, fwd: 0.6, elbow: 0.8 }, spine: [0.3, 0, 0], head: [0.2, 0, 0], legL: { lift: 0.5, knee: 0.5 }, hip: [0, -0.04, 0.03] })],
+            [0.72, st({ armL: { down: 1.15, fwd: 1.35, elbow: 0 }, armR: { down: 1.35, fwd: 0.55, elbow: 0.85 }, spine: [0.37, 0, 0], head: [0.24, 0, 0], legL: { lift: 0.55, knee: 0.6 }, hip: [0, -0.055, 0.04] }), easeOut],
+            [0.86, st({ armL: { down: 0.97, fwd: 1.28, elbow: 0.05 }, spine: [0.26, 0, 0], head: [0.15, 0, 0], legL: { lift: 0.48, knee: 0.48 }, hip: [0, -0.035, 0.03] })],
+            [1.1, st({ armL: { down: 1.05, fwd: 1.18, elbow: 0.12 }, spine: [0.22, 0, 0], head: [0.1, 0, 0], legL: { lift: 0.42, knee: 0.45 }, hip: [0, -0.03, 0.025] })],
             [1.4, st()],
           ]),
         },
@@ -1047,17 +1051,20 @@ function styleClips(style: AnimStyle, st: (o?: PoseSpec) => Pose): ClipSpec[] {
           ]),
         },
         {
-          // Verdant Sanctuary: open arms wide and lift off the ground
+          // Verdant Sanctuary: gather low, rise with the wrists trailing, arms open to the sky,
+          // then the blessing drifts outward and floats down (no frozen hold)
           name: 'Special',
-          duration: 1.3,
+          duration: 1.45,
           loop: false,
-          impact: 0.55,
+          impact: 0.49,
           pose: keys([
             [0, st()],
             [0.25, st({ armL: { down: 1.3, fwd: 0.6, elbow: 1.2 }, armR: { down: 1.3, fwd: 0.6, elbow: 1.2 }, spine: [0.3, 0, 0], head: [0.3, 0, 0], legL: { lift: 0.3, knee: 0.6 }, legR: { lift: 0.3, knee: 0.6 }, hip: [0, -0.07, 0] })],
-            [0.6, st({ armL: { down: -1.05, fwd: 0.35, elbow: 0.35, wrist: -0.6 }, armR: { down: -1.15, fwd: 0.35, elbow: 0.25 }, spine: [-0.25, 0, 0], head: [-0.5, 0, 0], legL: { lift: 0.1, knee: 0.3, foot: 0.5 }, legR: { lift: 0.05, knee: 0.35, foot: 0.5 }, hip: [0, 0.12, 0] }), easeOut],
-            [1.0, st({ armL: { down: -1.0, fwd: 0.35, elbow: 0.4 }, armR: { down: -1.1, fwd: 0.35, elbow: 0.3 }, spine: [-0.22, 0, 0], head: [-0.45, 0, 0], legL: { lift: 0.1, knee: 0.3, foot: 0.5 }, legR: { lift: 0.05, knee: 0.35, foot: 0.5 }, hip: [0, 0.1, 0] })],
-            [1.3, st()],
+            [0.48, st({ armL: { down: -0.15, fwd: 0.95, elbow: 0.7, wrist: 0.5 }, armR: { down: -0.2, fwd: 0.95, elbow: 0.65, wrist: 0.5 }, spine: [-0.05, 0, 0], head: [-0.12, 0, 0], legL: { lift: 0.15, knee: 0.35, foot: 0.25 }, legR: { lift: 0.12, knee: 0.38, foot: 0.25 }, hip: [0, 0.04, 0] })],
+            [0.68, st({ armL: { down: -1.1, fwd: 0.32, elbow: 0.3, wrist: -0.6 }, armR: { down: -1.18, fwd: 0.32, elbow: 0.25, wrist: -0.5 }, spine: [-0.27, 0, 0], head: [-0.5, 0, 0], legL: { lift: 0.1, knee: 0.3, foot: 0.5 }, legR: { lift: 0.05, knee: 0.35, foot: 0.5 }, hip: [0, 0.13, 0] }), easeOut],
+            [0.9, st({ armL: { down: -0.75, fwd: 0.18, elbow: 0.45, wrist: -0.35 }, armR: { down: -0.82, fwd: 0.18, elbow: 0.4, wrist: -0.3 }, spine: [-0.2, 0, 0], head: [-0.36, 0, 0], legL: { lift: 0.1, knee: 0.3, foot: 0.4 }, legR: { lift: 0.05, knee: 0.33, foot: 0.4 }, hip: [0, 0.1, 0] })],
+            [1.12, st({ armL: { down: 0.25, fwd: 0.35, elbow: 0.5, wrist: -0.2 }, armR: { down: 0.3, fwd: 0.35, elbow: 0.5, wrist: -0.2 }, spine: [-0.06, 0, 0], head: [-0.1, 0, 0], hip: [0, 0.03, 0] })],
+            [1.45, st()],
           ]),
         },
       ];
