@@ -83,6 +83,8 @@ export class Archery {
   private arrow: THREE.Group;
   /** smoothed layer weight (so interrupted shots blend out instead of snapping) */
   private w = 0;
+  private hold = 0;
+  private stance = 0;
   private armLen: number;
   private aim = new THREE.Vector3();
   private bowHand = new THREE.Vector3();
@@ -123,12 +125,18 @@ export class Archery {
    * Torso turn, before the head/look layer runs. `p` = progress through the shot clip (0..1),
    * `impact` = release moment (fraction), `active` = a shot clip is playing.
    */
-  turn(active: boolean, dt: number) {
-    const goal = active ? 1 : 0;
+  turn(active: boolean, dt: number, idle = 1) {
+    // between quick shots she keeps a relaxed side-on stance instead of squaring up and twisting back
+    // every arrow (that back-and-forth read as robotic); the stance fades once she stops shooting or moves
+    if (active) this.hold = 1.5;
+    else this.hold -= dt;
+    const sg = this.hold > 0 ? idle : 0;
+    this.stance += (sg - this.stance) * (1 - Math.exp(-dt * (sg > this.stance ? 6 : 2.5)));
+    const goal = active || this.stance > 0.01 ? 1 : 0;
     this.w += (goal - this.w) * (1 - Math.exp(-dt * (active ? 9 : 5)));
     if (this.w < 0.002) return;
     // side-on: the left shoulder swings toward the target, the pelvis follows part of the way
-    const k = this.w * this.shape;
+    const k = this.w * Math.max(this.shape, 0.75 * this.stance);
     const turnTo = (bone: string, a: number) => {
       const b = this.bones[bone];
       if (!b) return;

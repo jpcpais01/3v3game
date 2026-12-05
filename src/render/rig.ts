@@ -843,8 +843,9 @@ function styleClips(style: AnimStyle, st: (o?: PoseSpec) => Pose): ClipSpec[] {
             [0, st()],
             [0.18, st({ armL: { down: 0.8, fwd: 0.3, elbow: 1.0 }, armR: { down: 0.9, fwd: -0.3, elbow: 0.6 }, spine: [0.35, 0, 0], legL: { lift: 0.9, knee: 1.6 }, legR: { lift: 0.8, knee: 1.6 }, hip: [0, -0.16, 0] })],
             [0.48, st({ armL: { down: -0.9, fwd: 2.2, elbow: 0.6 }, armR: { down: -0.9, fwd: 2.2, elbow: 0.6 }, spine: [-0.3, 0, 0], head: [-0.4, 0, 0], legL: { lift: 0.5, knee: 1.0 }, legR: { lift: 0.3, knee: 1.2 }, hip: [0, 0.32, 0] }), easeOut],
-            [0.6, st({ armL: { down: 0.9, fwd: 1.5, elbow: 0.4 }, armR: { down: 0.9, fwd: 1.5, elbow: 0.4 }, spine: [0.7, 0, 0], head: [-0.3, 0, 0], legL: { lift: 0.9, knee: 1.7 }, legR: { lift: -0.2, knee: 1.5 }, hip: [0, -0.2, 0.05] }), easeIn],
-            [0.9, st({ armL: { down: 0.9, fwd: 1.4, elbow: 0.4 }, armR: { down: 0.9, fwd: 1.4, elbow: 0.4 }, spine: [0.65, 0, 0], legL: { lift: 0.9, knee: 1.7 }, legR: { lift: -0.2, knee: 1.5 }, hip: [0, -0.2, 0.05] })],
+            // slam: a braced lunge over the shield, chest up (not folded in half)
+            [0.6, st({ armL: { down: 0.9, fwd: 1.5, elbow: 0.4 }, armR: { down: 0.9, fwd: 1.5, elbow: 0.4 }, spine: [0.42, 0, 0], head: [-0.15, 0, 0], legL: { lift: 0.75, knee: 1.15 }, legR: { lift: -0.3, knee: 0.9 }, hip: [0, -0.13, 0.05] }), easeIn],
+            [0.9, st({ armL: { down: 0.95, fwd: 1.3, elbow: 0.45 }, armR: { down: 0.95, fwd: 1.3, elbow: 0.45 }, spine: [0.3, 0, 0], head: [-0.1, 0, 0], legL: { lift: 0.6, knee: 0.95 }, legR: { lift: -0.25, knee: 0.7 }, hip: [0, -0.1, 0.04] })],
             [1.15, st()],
           ]),
         },

@@ -640,7 +640,7 @@ export class HeroView {
     const ch = this.bones['chest'];
     const hd = this.bones['head'];
     const nk = this.bones['neck'];
-    if (!dev) this.archery?.turn(this.shooting, dt);
+    if (!dev) this.archery?.turn(this.shooting, dt, this.dead ? 0 : this.loopW.Idle);
     if (sp && ch && hd && !dev) {
       // breathing / sway noise: each hero drifts on its own slow, non-repeating curves (idle only)
       const idleW = this.loopW.Idle * (this.one ? 0.3 : 1);
