@@ -758,7 +758,8 @@ export class Game {
     this.battle.reveal(m.myTeam === 0 ? 1 : 0);
     this.arena.setSeamIntensity(1.6);
     this.renderBattleHud(mine, opp);
-    this.engine.setZoom(0.86);
+    this.engine.setShot(47, new THREE.Vector3(0, 0, m.myTeam === 0 ? -0.5 : 0.5));
+    this.engine.setZoom(0.9);
     setTimeout(() => {
       if (!this.battle) return;
       const f = document.createElement('div');

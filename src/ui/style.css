@@ -332,7 +332,7 @@ button { font-family: inherit; color: inherit; border: 0; background: none; curs
 .fight-text { position: relative; font: 900 72px var(--display); letter-spacing: 0.06em; color: transparent; background: linear-gradient(180deg, #fffaf0, #ffd66e 45%, #d47d16 70%, #ffe5a0); -webkit-background-clip: text; background-clip: text;
   filter: drop-shadow(0 4px 0 #5a2a06) drop-shadow(0 0 30px rgba(255, 170, 60, 0.9)); animation: fightIn 1s var(--ease-out) forwards; }
 @keyframes fightIn { 0% { opacity: 0; transform: scale(2.6); letter-spacing: 0.4em; } 22% { opacity: 1; transform: scale(1); letter-spacing: 0.06em; } 75% { opacity: 1; } 100% { opacity: 0; transform: scale(1.12); } }
-.special-banner { position: absolute; left: 0; right: 0; top: calc(22% + var(--safe-t)); height: 74px; display: flex; align-items: center; gap: 12px; padding: 0 22px; pointer-events: none !important; overflow: hidden;
+.special-banner { position: absolute; left: 0; right: 0; top: calc(84px + var(--safe-t)); height: 70px; display: flex; align-items: center; gap: 12px; padding: 0 22px; pointer-events: none !important; overflow: hidden;
   background: linear-gradient(90deg, color-mix(in srgb, var(--c) 85%, black) 0%, color-mix(in srgb, var(--c) 45%, transparent) 55%, transparent 100%); animation: spIn 1.6s var(--ease-out) forwards; }
 .special-banner::before, .special-banner::after { content: ''; position: absolute; left: 0; right: 30%; height: 2px; background: linear-gradient(90deg, var(--gold-hi), transparent); }
 .special-banner::before { top: 0; } .special-banner::after { bottom: 0; }
