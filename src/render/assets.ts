@@ -42,6 +42,10 @@ export interface WeaponManifest {
   stanceOffset?: [number, number, number];
   /** mirror on X (left-hand copy of a one-handed weapon) */
   mirror?: boolean;
+  /** hand weapons: point the tip toward the little finger instead of the thumb (reverse grip) */
+  flip?: boolean;
+  /** hand weapons: spin around the handle, degrees */
+  roll?: number;
 }
 export interface HeroManifest {
   file: string;

@@ -2,6 +2,7 @@
  * Placement phase on the 3D board: drag heroes from the roster onto your
  * half of the hex grid, drag them around, drag them off to bench them.
  */
+import { buzz } from '../ui/haptics';
 import * as THREE from 'three';
 import { COLS, HEX_SIZE, TEAM_ROWS, hexToWorld, localToBoard } from '../sim/board';
 import type { HeroId, Placement, Team } from '../sim/types';
@@ -117,6 +118,7 @@ export class Planner {
       const view = new HeroView(hero, 0);
       view.faceAngle(this.team === 0 ? 0 : Math.PI);
       this.engine.scene.add(view.group);
+      if (fx) view.land();
       slot = { hero, col, row, view };
       this.slots.push(slot);
     }
@@ -128,6 +130,7 @@ export class Planner {
       this.vfx.ring(w, '#7cc8ff', 0.9, 0.35, 0.3);
       this.vfx.emit({ pos: w.clone().setY(0.3), spread: 0.5, spreadY: 0.05, up: 1.2, life: [0.3, 0.6], size: [0.25, 0.6], color: '#d9cbb8', alpha: [0.5, 0], frame: FRAME.smoke, additive: false }, 6);
       sfx.play('place');
+      buzz(12);
     }
     this.refreshGlow();
     this.onChange?.();

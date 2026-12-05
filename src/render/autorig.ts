@@ -177,6 +177,21 @@ export function detectLandmarks(points: Float32Array, ov: LandmarkOverrides = {}
     }
     return c ? s / c : 0;
   };
+  // hand: centre line, knuckles and thumb (the thumb sticks forward, +z, in a palms-down T-pose)
+  let hzs = 0, hzc = 0, hys = 0;
+  for (let i = 0; i < n; i++) if (points[i * 3] > wristX) { hzs += points[i * 3 + 2]; hys += points[i * 3 + 1]; hzc++; }
+  const handZ = hzc ? hzs / hzc : 0;
+  const handY = hzc ? hys / hzc : armY;
+  const handLen = span - wristX;
+  const thumbPts: number[] = [];
+  for (let i = 0; i < n; i++) {
+    const x = points[i * 3];
+    if (x > wristX - handLen * 0.1 && x < wristX + handLen * 0.65) thumbPts.push(points[i * 3 + 2]);
+  }
+  thumbPts.sort((a, b) => b - a);
+  const thumbTipZ = thumbPts.length ? thumbPts[Math.floor(thumbPts.length * 0.03)] : handZ + handLen * 0.4;
+  const knuckleL = new THREE.Vector3(wristX + handLen * 0.48, handY, handZ);
+  const thumbL = new THREE.Vector3(wristX + handLen * 0.16, handY - handLen * 0.05, handZ + Math.max(0.004, (thumbTipZ - handZ) * 0.35));
   const hipsY = crotchY + 0.035;
   const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
   const kneeY = crotchY * 0.52;
@@ -192,7 +207,9 @@ export function detectLandmarks(points: Float32Array, ov: LandmarkOverrides = {}
     shoulderL: V(shoulderX, armY, zAt(shoulderX, armY, armThick)),
     elbowL: V(elbowX, armY, zAt(elbowX, armY, armThick)),
     wristL: V(wristX, armY, zAt(wristX, armY, armThick)),
-    handEndL: V(span, armY, 0),
+    handEndL: V(span, handY, handZ),
+    knuckleL,
+    thumbL,
     hipL: V(hipX, crotchY - 0.01, zAt(hipX, crotchY - 0.03, 0.04)),
     kneeL: V(hipX * 1.02, kneeY, zAt(hipX, kneeY, 0.04)),
     ankleL: V(hipX * 1.05, ankleY, zAt(hipX, ankleY, 0.04)),
@@ -221,11 +238,15 @@ function segments(L: Landmarks) {
     'clavicle.L': [rest['clavicle.L'], rest['upperArm.L']],
     'upperArm.L': [rest['upperArm.L'], rest['foreArm.L']],
     'foreArm.L': [rest['foreArm.L'], rest['hand.L']],
-    'hand.L': [rest['hand.L'], L.handEndL],
+    'hand.L': [rest['hand.L'], rest['fingers.L']],
+    'fingers.L': [rest['fingers.L'], L.handEndL],
+    'thumb.L': [rest['thumb.L'], rest['thumb.L'].clone().add(new THREE.Vector3(0.01, 0, Math.max(0.02, (L.handEndL.x - L.wristL.x) * 0.55)))],
     'clavicle.R': [rest['clavicle.R'], rest['upperArm.R']],
     'upperArm.R': [rest['upperArm.R'], rest['foreArm.R']],
     'foreArm.R': [rest['foreArm.R'], rest['hand.R']],
-    'hand.R': [rest['hand.R'], m(L.handEndL)],
+    'hand.R': [rest['hand.R'], rest['fingers.R']],
+    'fingers.R': [rest['fingers.R'], m(L.handEndL)],
+    'thumb.R': [rest['thumb.R'], rest['thumb.R'].clone().add(new THREE.Vector3(-0.01, 0, Math.max(0.02, (L.handEndL.x - L.wristL.x) * 0.55)))],
     'thigh.L': [rest['thigh.L'], rest['shin.L']],
     'shin.L': [rest['shin.L'], rest['foot.L']],
     'foot.L': [rest['foot.L'], L.toeL],
@@ -238,8 +259,8 @@ function segments(L: Landmarks) {
 
 const REGION: Record<string, BoneName[]> = {
   torso: ['hips', 'spine', 'chest', 'neck', 'head', 'clavicle.L', 'clavicle.R'],
-  armL: ['clavicle.L', 'upperArm.L', 'foreArm.L', 'hand.L', 'chest'],
-  armR: ['clavicle.R', 'upperArm.R', 'foreArm.R', 'hand.R', 'chest'],
+  armL: ['clavicle.L', 'upperArm.L', 'foreArm.L', 'hand.L', 'fingers.L', 'thumb.L', 'chest'],
+  armR: ['clavicle.R', 'upperArm.R', 'foreArm.R', 'hand.R', 'fingers.R', 'thumb.R', 'chest'],
   legL: ['hips', 'thigh.L', 'shin.L', 'foot.L'],
   legR: ['hips', 'thigh.R', 'shin.R', 'foot.R'],
 };
@@ -252,6 +273,8 @@ export function computeSkinWeights(geo: THREE.BufferGeometry, L: Landmarks) {
   const sw = new Float32Array(n * 4);
   const p = new THREE.Vector3();
   const armBand = Math.max(0.06, (L.shoulderL.x - L.clavicleL.x) * 0.9);
+  const handLen = Math.max(1e-3, L.handEndL.x - L.wristL.x);
+  const handZ = L.handEndL.z;
   for (let i = 0; i < n; i++) {
     p.fromBufferAttribute(pos, i);
     const ax = Math.abs(p.x);
@@ -267,7 +290,27 @@ export function computeSkinWeights(geo: THREE.BufferGeometry, L: Landmarks) {
       w.push([BONE_INDEX[b], 1 / Math.pow(d, 5)]);
     }
     w.sort((x, y) => y[1] - x[1]);
-    const top = w.slice(0, 3);
+    let top = w.slice(0, 3);
+    // hands: explicit split into palm / fingers / thumb so the fist closes cleanly
+    if ((region === 'armL' || region === 'armR') && ax > L.wristL.x - handLen * 0.25) {
+      const sd = region === 'armL' ? 'L' : 'R';
+      const u = (ax - L.wristL.x) / handLen;
+      const sm = (a: number, b: number, x: number) => {
+        const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
+        return t * t * (3 - 2 * t);
+      };
+      const fore = sm(0.05, -0.25, u);
+      const fing = sm(0.36, 0.58, u) * (1 - fore);
+      const dz = (p.z - handZ) / Math.max(1e-4, handLen * 0.5);
+      const thumb = sm(0.3, 0.75, dz) * (1 - sm(0.5, 0.75, u)) * (1 - fore);
+      const hand = Math.max(0, 1 - fore - fing - thumb);
+      top = ([
+        [BONE_INDEX[`foreArm.${sd}` as BoneName], fore],
+        [BONE_INDEX[`hand.${sd}` as BoneName], hand],
+        [BONE_INDEX[`fingers.${sd}` as BoneName], fing],
+        [BONE_INDEX[`thumb.${sd}` as BoneName], thumb],
+      ] as [number, number][]).sort((x, y) => y[1] - x[1]).slice(0, 3);
+    }
     const sum = top.reduce((s, x) => s + x[1], 0);
     for (let k = 0; k < 4; k++) {
       si[i * 4 + k] = top[k]?.[0] ?? 0;

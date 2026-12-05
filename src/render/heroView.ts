@@ -6,9 +6,12 @@ import { autoRig } from './autorig';
 import { loadGLB, type Manifest, type WeaponManifest } from './assets';
 import { makeHeroFx, patchHeroMaterial, type HeroFx } from './heroMaterial';
 import { HERO_HEIGHT, HERO_STYLE, proceduralHero } from './procedural';
-import { bakeClip, boneRestPositions, buildClipSpecs, buildSkeleton, type BoneName, type Landmarks } from './rig';
+import { bakeClip, boneRestPositions, buildClipSpecs, buildSkeleton, knuckle, type BoneName, type Landmarks } from './rig';
 import { G } from './shared';
 import { TEAM_COLORS } from './arena';
+import { WeaponTrail } from './trail';
+
+const TRAIL_COLOR: Partial<Record<HeroId, string>> = { torvak: '#9fd0ff', nyx: '#a86bff', cinderra: '#ff9a3a', sylvara: '#7dff9a' };
 
 interface Template {
   kind: 'procedural' | 'glb';
@@ -49,6 +52,66 @@ export async function prepareHeroes(renderer: THREE.WebGLRenderer, manifest: Man
   );
 }
 
+/**
+ * Principal axes of a mesh as a rotation: Y = longest axis (pointing up, the
+ * way the model was authored), Z = thinnest axis (pointing to the model's front).
+ */
+function principalFrame(obj: THREE.Object3D): THREE.Quaternion {
+  obj.updateMatrixWorld(true);
+  const pts: THREE.Vector3[] = [];
+  const v = new THREE.Vector3();
+  obj.traverse((o) => {
+    const m = o as THREE.Mesh;
+    if (!m.isMesh) return;
+    const a = m.geometry.attributes.position;
+    const step = Math.max(1, Math.floor(a.count / 4000));
+    for (let i = 0; i < a.count; i += step) pts.push(v.fromBufferAttribute(a, i).applyMatrix4(m.matrixWorld).clone());
+  });
+  const c = new THREE.Vector3();
+  for (const p of pts) c.add(p);
+  c.divideScalar(pts.length);
+  const C = [0, 0, 0, 0, 0, 0, 0, 0, 0];
+  for (const p of pts) {
+    const d = [p.x - c.x, p.y - c.y, p.z - c.z];
+    for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) C[i * 3 + j] += d[i] * d[j];
+  }
+  // Jacobi eigen-decomposition of the symmetric 3x3 covariance
+  const A = C.slice();
+  const V = [1, 0, 0, 0, 1, 0, 0, 0, 1];
+  for (let sweep = 0; sweep < 24; sweep++) {
+    for (const [p, q] of [[0, 1], [0, 2], [1, 2]]) {
+      const apq = A[p * 3 + q];
+      if (Math.abs(apq) < 1e-12) continue;
+      const theta = (A[q * 3 + q] - A[p * 3 + p]) / (2 * apq);
+      const t = Math.sign(theta || 1) / (Math.abs(theta) + Math.sqrt(theta * theta + 1));
+      const cs = 1 / Math.sqrt(t * t + 1), sn = t * cs;
+      for (let k = 0; k < 3; k++) {
+        const akp = A[k * 3 + p], akq = A[k * 3 + q];
+        A[k * 3 + p] = cs * akp - sn * akq;
+        A[k * 3 + q] = sn * akp + cs * akq;
+      }
+      for (let k = 0; k < 3; k++) {
+        const apk = A[p * 3 + k], aqk = A[q * 3 + k];
+        A[p * 3 + k] = cs * apk - sn * aqk;
+        A[q * 3 + k] = sn * apk + cs * aqk;
+      }
+      for (let k = 0; k < 3; k++) {
+        const vkp = V[k * 3 + p], vkq = V[k * 3 + q];
+        V[k * 3 + p] = cs * vkp - sn * vkq;
+        V[k * 3 + q] = sn * vkp + cs * vkq;
+      }
+    }
+  }
+  const axes = [0, 1, 2].map((i) => ({ val: A[i * 3 + i], vec: new THREE.Vector3(V[i], V[3 + i], V[6 + i]).normalize() })).sort((a, b) => b.val - a.val);
+  const ey = axes[0].vec;
+  if (ey.y < 0) ey.negate();
+  const ez = axes[2].vec;
+  if (ez.z < 0) ez.negate();
+  const ex = new THREE.Vector3().crossVectors(ey, ez).normalize();
+  ez.crossVectors(ex, ey).normalize();
+  return new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(ex, ey, ez));
+}
+
 /** World matrices of every bone in the hero's combat stance (Idle frame 0). */
 function stanceWorld(L: Landmarks, id: HeroId) {
   const { bones, root } = buildSkeleton(L);
@@ -75,27 +138,60 @@ function stanceWorld(L: Landmarks, id: HeroId) {
  */
 function attachWeapon(rig: { bones: Record<BoneName, THREE.Bone>; L: Landmarks }, stance: Record<BoneName, THREE.Matrix4>, scene: THREE.Object3D, w: WeaponManifest) {
   const bone = rig.bones[w.bone];
-  const box = new THREE.Box3().setFromObject(scene);
+  // Meshy weapons are often modelled at an angle: find the weapon's own axes
+  // (long axis = handle-to-tip, thinnest axis = blade flat / shield front)
+  const aligned = new THREE.Group();
+  aligned.add(scene);
+  aligned.quaternion.copy(principalFrame(scene).invert());
+  aligned.updateMatrixWorld(true);
+  const box = new THREE.Box3().setFromObject(aligned);
   const size = box.getSize(new THREE.Vector3());
   const grip = w.grip ?? 0.12;
   const length = w.length ?? 0.5;
   const inner = new THREE.Group();
-  scene.position.set(-(box.min.x + box.max.x) / 2, -(box.min.y + size.y * grip), -(box.min.z + box.max.z) / 2);
-  inner.add(scene);
+  aligned.position.set(-(box.min.x + box.max.x) / 2, -(box.min.y + size.y * grip), -(box.min.z + box.max.z) / 2);
+  inner.add(aligned);
+  // trail anchors along the blade / shaft (in the grip-centred, unscaled frame)
+  if (!w.bone.startsWith('foreArm')) {
+    const tip = new THREE.Object3D();
+    tip.name = 'wtip';
+    tip.position.set(0, size.y * (1 - grip) * 0.97, 0);
+    const mid = new THREE.Object3D();
+    mid.name = 'wmid';
+    mid.position.set(0, size.y * (1 - grip) * 0.45, 0);
+    inner.add(tip, mid);
+  }
   inner.scale.set(w.mirror ? -1 : 1, 1, 1).multiplyScalar(length / size.y);
-  // desired transform in stance space
+  let toBone: THREE.Matrix4;
   const isHand = w.bone.startsWith('hand');
   const side = w.bone.endsWith('.L') ? 1 : -1;
-  const handLen = rig.L.handEndL.x - rig.L.wristL.x;
-  const local = new THREE.Vector3(...(w.offset ?? [isHand ? side * handLen * 0.42 : 0, isHand ? -0.008 : 0, 0]));
-  const gripPos = local.clone().applyMatrix4(stance[w.bone]);
-  if (w.stanceOffset) gripPos.add(new THREE.Vector3(...w.stanceOffset));
-  const y = new THREE.Vector3(...(w.dir ?? [0, 1, 0])).normalize();
-  const zHint = new THREE.Vector3(...(w.face ?? [0, 0, 1]));
-  const x = new THREE.Vector3().crossVectors(y, zHint).normalize();
-  const z = new THREE.Vector3().crossVectors(x, y).normalize();
-  const desired = new THREE.Matrix4().makeBasis(x, y, z).setPosition(gripPos);
-  const toBone = stance[w.bone].clone().invert().multiply(desired);
+  if (isHand && !w.dir) {
+    // anatomical grip: the handle runs through the closed fist along the hand's
+    // thumb axis (+z in the T-pose), blade flat parallel to the palm
+    const L = rig.L;
+    const handLen = L.handEndL.x - L.wristL.x;
+    const kn = knuckle(L);
+    const fist = new THREE.Vector3(side * (kn.x - L.wristL.x) * 0.92, (kn.y - L.wristL.y) - handLen * 0.34, kn.z - L.wristL.z);
+    if (w.offset) fist.add(new THREE.Vector3(side * w.offset[0], w.offset[1], w.offset[2]));
+    const y = new THREE.Vector3(0, 0, w.flip ? -1 : 1);
+    const z = new THREE.Vector3(0, -1, 0);
+    const x = new THREE.Vector3().crossVectors(y, z);
+    const m = new THREE.Matrix4().makeBasis(x, y, z);
+    if (w.roll) m.multiply(new THREE.Matrix4().makeRotationY(THREE.MathUtils.degToRad(w.roll) * side));
+    toBone = m.setPosition(fist);
+  } else {
+    // stance-space placement (shields on the forearm etc.)
+    const handLen = rig.L.handEndL.x - rig.L.wristL.x;
+    const local = new THREE.Vector3(...(w.offset ?? [isHand ? side * handLen * 0.42 : 0, isHand ? -0.008 : 0, 0]));
+    const gripPos = local.clone().applyMatrix4(stance[w.bone]);
+    if (w.stanceOffset) gripPos.add(new THREE.Vector3(...w.stanceOffset));
+    const y = new THREE.Vector3(...(w.dir ?? [0, 1, 0])).normalize();
+    const zHint = new THREE.Vector3(...(w.face ?? [0, 0, 1]));
+    const x = new THREE.Vector3().crossVectors(y, zHint).normalize();
+    const z = new THREE.Vector3().crossVectors(x, y).normalize();
+    const desired = new THREE.Matrix4().makeBasis(x, y, z).setPosition(gripPos);
+    toBone = stance[w.bone].clone().invert().multiply(desired);
+  }
   const holder = new THREE.Group();
   toBone.decompose(holder.position, holder.quaternion, holder.scale);
   holder.add(inner);
@@ -109,6 +205,17 @@ function attachWeapon(rig: { bones: Record<BoneName, THREE.Bone>; L: Landmarks }
 }
 
 export type LoopName = 'Idle' | 'Run' | 'Stun' | 'Victory';
+const LOOPS: LoopName[] = ['Idle', 'Run', 'Stun', 'Victory'];
+const RUN_CYCLE = 0.62;
+
+/** semi-implicit damped spring on a 2D value toward (gx, gy) */
+function spring2(v: THREE.Vector2, vel: THREE.Vector2, gx: number, gy: number, w: number, zeta: number, dt: number) {
+  const h = Math.min(dt, 0.05);
+  vel.x += ((gx - v.x) * w * w - 2 * zeta * w * vel.x) * h;
+  vel.y += ((gy - v.y) * w * w - 2 * zeta * w * vel.y) * h;
+  v.x += vel.x * h;
+  v.y += vel.y * h;
+}
 
 export class HeroView {
   group = new THREE.Group();
@@ -119,13 +226,16 @@ export class HeroView {
   height: number;
   private actions = new Map<string, THREE.AnimationAction>();
   private loop: LoopName = 'Idle';
-  private current: THREE.AnimationAction | null = null;
+  /** blend weights of the looping layers (idle / run / stun / victory) */
+  private loopW: Record<LoopName, number> = { Idle: 1, Run: 0, Stun: 0, Victory: 0 };
+  private one: { a: THREE.AnimationAction; t0: number; end: number; fadeIn: number; fadeOut: number; name: string } | null = null;
+  /** kept for the dev harness: Infinity freezes the current one-shot */
   private oneShotUntil = 0;
   private flash = new THREE.Color();
   private flashGoal = 0;
-  private flinch = 0;
   private yaw: number;
   private yawGoal: number;
+  private yawVel = 0;
   private ring: THREE.Mesh;
   private dissolve = -1;
   dead = false;
@@ -134,6 +244,24 @@ export class HeroView {
   private hover = 0;
   /** extra visual vertical offset (knock-ups etc.) */
   lift = 0;
+  // ── procedural layers
+  private lastPos = new THREE.Vector3(NaN, 0, 0);
+  private vel = new THREE.Vector3();
+  private acc = new THREE.Vector3();
+  private lean = new THREE.Vector2(); // x = forward pitch, y = bank
+  private leanVel = new THREE.Vector2();
+  private hitRot = new THREE.Vector2(); // x = pitch (back), y = roll
+  private hitRotVel = new THREE.Vector2();
+  private kb = new THREE.Vector2(); // knockback offset (world xz)
+  private kbVel = new THREE.Vector2();
+  private freeze = 0;
+  private freezeAmp = 0;
+  private runRef: number;
+  private runScale = 1;
+  readonly weaponTips: THREE.Object3D[] = [];
+  readonly weaponMids: THREE.Object3D[] = [];
+  private tmpTip = new THREE.Vector3();
+  private trails: { trail: WeaponTrail; last: THREE.Vector3; on: number }[] = [];
 
   constructor(
     public id: HeroId,
@@ -159,6 +287,8 @@ export class HeroView {
       clone.traverse((o) => {
         const m = o as THREE.Mesh;
         if ((o as THREE.Bone).isBone) this.bones[o.name] = o as THREE.Bone;
+        if (o.name === 'wtip') this.weaponTips.push(o);
+        if (o.name === 'wmid') this.weaponMids.push(o);
         if (!m.isMesh) return;
         m.castShadow = true;
         m.frustumCulled = false;
@@ -172,6 +302,7 @@ export class HeroView {
       });
       this.model = clone;
     }
+    this.model.rotation.order = 'YXZ';
     this.model.scale.setScalar(this.height);
     this.group.add(this.model);
     this.mixer = new THREE.AnimationMixer(this.model);
@@ -183,6 +314,9 @@ export class HeroView {
       }
       this.actions.set(c.name, a);
     }
+    // the run cycle covers two strides of 2·hip·sin(swing): play it at the speed that keeps feet planted
+    const hipH = (t.L.hips.y / (t.L.height || 1)) * this.height;
+    this.runRef = (2 * 2 * hipH * Math.sin(0.62)) / RUN_CYCLE;
     this.yaw = this.yawGoal = team === 1 ? Math.PI : 0;
     this.model.rotation.y = this.yaw;
     // team ring
@@ -191,8 +325,20 @@ export class HeroView {
     this.ring.position.y = 0.22;
     this.ring.renderOrder = 3;
     this.group.add(this.ring);
-    this.playLoop('Idle', true);
-    this.mixer.setTime(Math.random() * 2);
+    const tc = TRAIL_COLOR[id];
+    if (tc)
+      for (let i = 0; i < Math.min(this.weaponTips.length, this.weaponMids.length); i++) {
+        const trail = new WeaponTrail(this.weaponMids[i], this.weaponTips[i], tc);
+        this.group.add(trail.mesh);
+        this.trails.push({ trail, last: new THREE.Vector3(NaN, 0, 0), on: 0 });
+      }
+    for (const n of LOOPS) {
+      const a = this.actions.get(n);
+      if (!a) continue;
+      a.reset().play();
+      a.setEffectiveWeight(n === 'Idle' ? 1 : 0);
+      a.time = Math.random() * a.getClip().duration;
+    }
   }
 
   /** Dev: freeze on a clip at time t (fraction of its duration). */
@@ -200,23 +346,18 @@ export class HeroView {
     this.mixer.stopAllAction();
     const a = this.actions.get(name)!;
     a.reset().play();
+    a.setEffectiveWeight(1);
     a.paused = false;
     this.mixer.setTime(0);
     this.mixer.update(a.getClip().duration * frac);
     a.paused = true;
-    this.current = a;
+    this.one = null;
     this.oneShotUntil = Infinity;
   }
 
-  playLoop(name: LoopName, instant = false) {
+  playLoop(name: LoopName, _instant = false) {
     this.loop = name;
-    if (this.time < this.oneShotUntil) return;
-    const a = this.actions.get(name)!;
-    if (this.current === a) return;
-    a.reset().setEffectiveTimeScale(1).setEffectiveWeight(1).play();
-    if (this.current && !instant) this.current.crossFadeTo(a, 0.18, false);
-    else if (this.current) this.current.stop();
-    this.current = a;
+    if (_instant) for (const n of LOOPS) this.loopW[n] = n === name ? 1 : 0;
   }
 
   /**
@@ -230,20 +371,66 @@ export class HeroView {
     let scale = 1;
     if (impactIn !== undefined && impactIn > 0) scale = THREE.MathUtils.clamp((clip.duration * (clip.userData.impact as number)) / impactIn, 0.5, 3);
     else if (total) scale = THREE.MathUtils.clamp(clip.duration / total, 0.5, 3);
-    a.reset().setEffectiveTimeScale(scale).setEffectiveWeight(1).play();
-    if (this.current && this.current !== a) this.current.crossFadeTo(a, name === 'Attack' ? 0.06 : 0.1, false);
-    this.current = a;
-    this.oneShotUntil = name === 'Death' ? Infinity : this.time + clip.duration / scale - 0.12;
+    if (this.one && this.one.a !== a) this.one.a.stop();
+    a.reset().setEffectiveTimeScale(scale).setEffectiveWeight(0).play();
+    const dur = clip.duration / scale;
+    // snap into fast strikes, ease into big casts; the clips end on the stance so the fade-out is soft
+    this.one = { a, t0: this.time, end: name === 'Death' ? Infinity : this.time + dur, fadeIn: name === 'Attack' ? 0.05 : 0.09, fadeOut: Math.min(0.22, dur * 0.3), name };
+    this.oneShotUntil = name === 'Death' ? Infinity : this.time + dur;
   }
 
   faceAngle(angle: number) {
     this.yawGoal = angle;
   }
 
-  hit(strength: number, color = new THREE.Color(1, 1, 1)) {
+  /**
+   * Hit reaction: colour flash plus a physical flinch away from `from`
+   * (world position of the attacker) and a small knockback.
+   */
+  hit(strength: number, color = new THREE.Color(1, 1, 1), from?: THREE.Vector3) {
     this.flash.copy(color).multiplyScalar(strength);
     this.flashGoal = 1;
-    this.flinch = Math.min(1, this.flinch + strength * 0.8);
+    // push direction in world xz
+    let px = -Math.sin(this.yaw);
+    let pz = -Math.cos(this.yaw);
+    if (from) {
+      px = this.group.position.x - from.x;
+      pz = this.group.position.z - from.z;
+      const l = Math.hypot(px, pz) || 1;
+      px /= l;
+      pz /= l;
+    }
+    // into the character's frame: forward = (sin yaw, cos yaw), left = (cos yaw, -sin yaw)
+    const fwd = px * Math.sin(this.yaw) + pz * Math.cos(this.yaw);
+    const side = px * Math.cos(this.yaw) - pz * Math.sin(this.yaw);
+    const s = Math.min(1.2, strength);
+    this.hitRotVel.x += -fwd * 9 * s; // pushed back → lean back
+    this.hitRotVel.y += side * 7 * s;
+    this.kbVel.x += px * 1.6 * s;
+    this.kbVel.y += pz * 1.6 * s;
+  }
+
+  /** colour flash only (heals, power-ups) */
+  tint(strength: number, color: THREE.Color) {
+    this.flash.copy(color).multiplyScalar(strength);
+    this.flashGoal = 1;
+  }
+
+  /** Drop-in when placed on the board: falls, lands with a squash. */
+  land(height = 0.9) {
+    this.lift = height;
+    this.dropVel = 0;
+    this.dropping = true;
+  }
+  private dropVel = 0;
+  private dropping = false;
+  private squash = 0;
+  private squashVel = 0;
+
+  /** Hit-stop: briefly freezes the animation (impact weight). */
+  hitStop(dur: number, shake = 0) {
+    this.freeze = Math.max(this.freeze, dur);
+    this.freezeAmp = Math.max(this.freezeAmp, shake);
   }
 
   die() {
@@ -267,31 +454,120 @@ export class HeroView {
     return b.getWorldPosition(out);
   }
 
+  /** true while a one-shot (attack / cast / special) is driving the body */
+  get acting() {
+    return !!this.one && this.one.name !== 'Death';
+  }
+  get speed() {
+    return Math.hypot(this.vel.x, this.vel.z);
+  }
+
   update(dt: number) {
     this.time += dt;
-    // return to loop after one-shots
-    if (this.time >= this.oneShotUntil && this.current && this.current !== this.actions.get(this.loop) && !this.dead) {
-      this.oneShotUntil = 0;
-      const next = this.actions.get(this.loop)!;
-      next.reset().setEffectiveTimeScale(1).setEffectiveWeight(1).play();
-      this.current.crossFadeTo(next, 0.2, false);
-      this.current = next;
+    const dev = this.oneShotUntil === Infinity && !this.one;
+    // ── measured velocity / acceleration (drives run speed, leaning)
+    const pos = this.group.position;
+    if (dt > 0) {
+      if (Number.isNaN(this.lastPos.x) || this.lastPos.distanceTo(pos) > 1.5) this.lastPos.copy(pos);
+      const vx = (pos.x - this.lastPos.x) / dt;
+      const vz = (pos.z - this.lastPos.z) / dt;
+      const k = 1 - Math.exp(-dt * 12);
+      const ax = (vx - this.vel.x) * k;
+      const az = (vz - this.vel.z) * k;
+      this.vel.x += ax;
+      this.vel.z += az;
+      this.acc.x += (ax / dt - this.acc.x) * (1 - Math.exp(-dt * 8));
+      this.acc.z += (az / dt - this.acc.z) * (1 - Math.exp(-dt * 8));
+      this.lastPos.copy(pos);
     }
-    this.mixer.update(dt);
-    // additive flinch on the chest
-    if (this.flinch > 0.001) {
-      const ch = this.bones['chest'];
-      if (ch) ch.rotation.x -= this.flinch * 0.35;
-      const hd = this.bones['head'];
-      if (hd) hd.rotation.x -= this.flinch * 0.2;
-      this.flinch *= Math.exp(-dt * 12);
+    const speed = this.speed;
+    // ── hit-stop
+    let adt = dt;
+    if (this.freeze > 0) {
+      this.freeze -= dt;
+      adt = dt * 0.03;
+    } else this.freezeAmp = 0;
+    if (!dev) {
+      // ── layer weights
+      let oneW = 0;
+      if (this.one) {
+        const o = this.one;
+        const tIn = Math.min(1, (this.time - o.t0) / o.fadeIn);
+        const tOut = o.end === Infinity ? 1 : Math.min(1, Math.max(0, (o.end - this.time) / o.fadeOut));
+        oneW = Math.min(tIn, tOut);
+        oneW = oneW * oneW * (3 - 2 * oneW);
+        if (this.time >= o.end && !this.dead) {
+          o.a.stop();
+          this.one = null;
+          oneW = 0;
+        } else o.a.setEffectiveWeight(oneW);
+      }
+      const runTarget = this.loop === 'Run' ? 1 : this.loop === 'Idle' ? THREE.MathUtils.smoothstep(speed, 0.4, 1.4) : 0;
+      const kw = 1 - Math.exp(-dt * 9);
+      for (const n of LOOPS) {
+        const goal = n === 'Run' ? runTarget : n === 'Idle' ? (this.loop === 'Idle' || this.loop === 'Run' ? 1 - runTarget : 0) : this.loop === n ? 1 : 0;
+        this.loopW[n] += (goal - this.loopW[n]) * kw;
+        this.actions.get(n)?.setEffectiveWeight(this.loopW[n] * (1 - oneW));
+      }
+      // stride-matched run cadence
+      const goalScale = THREE.MathUtils.clamp(speed / this.runRef, 0.75, 1.45);
+      this.runScale += (goalScale - this.runScale) * (1 - Math.exp(-dt * 6));
+      this.actions.get('Run')?.setEffectiveTimeScale(this.runScale);
     }
-    // face direction (shortest arc)
+    this.mixer.update(adt);
+
+    // ── facing: critically damped spring on yaw
     let d = this.yawGoal - this.yaw;
     d = Math.atan2(Math.sin(d), Math.cos(d));
-    this.yaw += d * Math.min(1, dt * 12);
-    this.model.rotation.y = this.yaw;
-    this.model.position.y = this.lift + this.hover * (0.25 + Math.sin(this.time * 6) * 0.05);
+    const w = this.acting ? 22 : 15;
+    this.yawVel += (d * w * w - 2 * w * this.yawVel) * Math.min(dt, 0.05);
+    this.yaw += this.yawVel * Math.min(dt, 0.05);
+    // ── lean into acceleration and bank into turns
+    const sy = Math.sin(this.yaw);
+    const cy = Math.cos(this.yaw);
+    const accF = this.acc.x * sy + this.acc.z * cy;
+    const leanGoalX = THREE.MathUtils.clamp(accF * 0.018 + Math.min(speed, 4) * 0.012, -0.12, 0.16);
+    const leanGoalY = THREE.MathUtils.clamp(-this.yawVel * Math.min(speed, 4) * 0.02, -0.2, 0.2);
+    spring2(this.lean, this.leanVel, leanGoalX, leanGoalY, 10, 0.75, dt);
+    // ── hit flinch (bouncy) and knockback (damped)
+    spring2(this.hitRot, this.hitRotVel, 0, 0, 16, 0.32, dt);
+    spring2(this.kb, this.kbVel, 0, 0, 11, 0.8, dt);
+    const fl = this.hitRot;
+    const sp = this.bones['spine'];
+    const ch = this.bones['chest'];
+    const hd = this.bones['head'];
+    if (sp && ch && hd && !dev) {
+      sp.rotation.x += fl.x * 0.35;
+      ch.rotation.x += fl.x * 0.45;
+      hd.rotation.x += fl.x * 0.4;
+      sp.rotation.z += fl.y * 0.3;
+      ch.rotation.z += fl.y * 0.35;
+      hd.rotation.z += fl.y * 0.3;
+      // overlapping action: the head counters the body lean a little, lagging behind it
+      hd.rotation.x -= this.lean.x * 0.5;
+      hd.rotation.z -= this.lean.y * 0.4;
+    }
+    this.model.rotation.set(dev ? 0 : this.lean.x, this.yaw, dev ? 0 : this.lean.y);
+    let jx = 0;
+    let jz = 0;
+    if (this.freeze > 0 && this.freezeAmp > 0) {
+      jx = (Math.random() - 0.5) * this.freezeAmp;
+      jz = (Math.random() - 0.5) * this.freezeAmp;
+    }
+    if (this.dropping) {
+      this.dropVel -= 38 * dt;
+      this.lift += this.dropVel * dt;
+      if (this.lift <= 0) {
+        this.lift = 0;
+        this.dropping = false;
+        this.squashVel = -this.dropVel * 0.9;
+      }
+    }
+    this.squashVel += (-this.squash * 380 - this.squashVel * 16) * Math.min(dt, 0.05);
+    this.squash += this.squashVel * Math.min(dt, 0.05);
+    const sq = Math.max(-0.25, Math.min(0.25, this.squash * 0.035));
+    this.model.scale.set(this.height * (1 + sq * 0.6), this.height * (1 - sq), this.height * (1 + sq * 0.6));
+    this.model.position.set(this.kb.x * 0.12 + jx, this.lift + this.hover * (0.25 + Math.sin(this.time * 6) * 0.05), this.kb.y * 0.12 + jz);
     // flash decay
     this.flashGoal *= Math.exp(-dt * 14);
     this.fx.uFlash.value.copy(this.flash).multiplyScalar(this.flashGoal);
@@ -302,9 +578,28 @@ export class HeroView {
       if (k >= 1.05) this.group.visible = false;
     }
     (this.ring.material as THREE.ShaderMaterial).uniforms.uPulse.value = this.hover;
+    // weapon swooshes: only while a strike is moving the blade fast
+    if (this.trails.length && !dev) {
+      const swinging = this.acting && this.freeze <= 0;
+      if (swinging) this.group.updateMatrixWorld(true);
+      for (const tr of this.trails) {
+        let emit = false;
+        if (swinging && dt > 0) {
+          const p = this.tmpTip;
+          tr.trail.tip.getWorldPosition(p);
+          const v = Number.isNaN(tr.last.x) ? 0 : p.distanceTo(tr.last) / dt;
+          tr.last.copy(p);
+          tr.on = v > this.height * 2.2 ? 0.05 : tr.on - dt;
+          emit = tr.on > 0;
+        } else tr.last.x = NaN;
+        if (this.freeze > 0) continue;
+        tr.trail.update(dt, emit);
+      }
+    }
   }
 
   dispose() {
+    for (const tr of this.trails) tr.trail.dispose();
     this.mixer.stopAllAction();
     for (const m of this.materials) m.dispose();
     (this.ring.material as THREE.Material).dispose();
