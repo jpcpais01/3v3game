@@ -19,7 +19,7 @@ import { Planner } from './planning';
 import { aiLineup, randomLineup } from './ai';
 
 /** Battle camera distance (and height) relative to the fight-following framing João tuned on 2026-12-05. */
-const BATTLE_CAM = 1.7;
+const BATTLE_CAM = Number(new URLSearchParams(location.search).get('bcam')) || 1.7;
 import { Net, newRoomCode, type NetMsg } from './net';
 import { HERO_IDS, HEROES } from '../sim/heroes';
 import { hashString } from '../sim/rng';

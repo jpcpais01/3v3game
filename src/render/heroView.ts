@@ -475,12 +475,14 @@ export class HeroView {
   }
 
   private lastAttack = '';
+  private glance = 0;
+  private glanceT = Math.random() * 3;
   private boneList: THREE.Bone[] = [];
   private mixed: THREE.Quaternion[] = [];
   private archery: Archery | null = null;
   private aimTmp = new THREE.Vector3();
   private get shooting() {
-    return !!this.one && !this.dead && (this.one.name === 'Attack' || this.one.name === 'Attack2' || this.one.name === 'Cast');
+    return !!this.one && !this.dead && (this.one.name === 'Attack' || this.one.name === 'Attack2' || this.one.name === 'Cast' || this.one.name === 'Special');
   }
   /** per-instance randomness (timing, sway) so two copies of a hero never move in lockstep */
   private seed = Math.random();
@@ -666,6 +668,16 @@ export class HeroView {
         ly = Math.abs(a) > 2.0 ? 0 : THREE.MathUtils.clamp(a, -1.05, 1.05);
         lp = THREE.MathUtils.clamp(Math.atan2(_hp.y - this.lookTarget.y, Math.hypot(dx, dz)), -0.3, 0.35);
       }
+      else if (!this.dead && !this.one && this.loopW.Idle > 0.7) {
+        // nothing to watch: now and then glance around, hold it, come back
+        this.glanceT -= dt;
+        if (this.glanceT <= 0) {
+          this.glanceT = 1.8 + Math.random() * 3.5;
+          this.glance = Math.random() < 0.45 ? 0 : (Math.random() - 0.5) * 1.3;
+        }
+        ly = this.glance;
+        lp = this.glance ? -0.05 : 0;
+      }
       const kl = 1 - Math.exp(-dt * 4.5);
       this.look.x += (ly - this.look.x) * kl;
       this.look.y += (lp - this.look.y) * kl;
@@ -711,7 +723,9 @@ export class HeroView {
       const o = this.one;
       const p = o && this.shooting ? (this.time - o.t0) / Math.max(1e-3, o.end - o.t0) : 0;
       let tgt = this.lookTarget;
-      if (!tgt) tgt = this.aimTmp.set(this.group.position.x + Math.sin(this.yaw) * 6, this.height * 0.6, this.group.position.z + Math.cos(this.yaw) * 6);
+      // Thunderhead: the arrow goes up into the storm
+      if (o?.name === 'Special') tgt = this.aimTmp.set(this.group.position.x + Math.sin(this.yaw) * 3, this.height * 6, this.group.position.z + Math.cos(this.yaw) * 3);
+      else if (!tgt) tgt = this.aimTmp.set(this.group.position.x + Math.sin(this.yaw) * 6, this.height * 0.6, this.group.position.z + Math.cos(this.yaw) * 6);
       this.archery.update(this.shooting, p, o ? (o.a.getClip().userData.impact as number) : 0.6, tgt, this.height);
     }
     // ── feet: planted on the floor while the body moves above them

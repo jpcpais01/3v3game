@@ -147,6 +147,16 @@ export async function devtest() {
       v.update(dt);
       return;
     }
+    if ((window as any).__labMode === 'skills') {
+      v.faceAngle(0);
+      v.playLoop('Idle');
+      once('s', 0.4, () => v.playOnce('Special', 0.7));
+      once('c', 2.6, () => v.playOnce('Cast', 0.5));
+      once('h', 4.2, () => { v.hit(1.0, new THREE.Color('#ffe0b0'), lab!.foe); v.playOnce('Hit'); });
+      once('d', 5.2, () => v.die());
+      v.update(dt);
+      return;
+    }
     if ((window as any).__labMode === 'flourish') {
       v.playLoop('Idle');
       once('f', 0.3, () => v.playOnce('Flourish'));
