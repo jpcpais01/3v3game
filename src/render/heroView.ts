@@ -273,6 +273,7 @@ export class HeroView {
   private loop: LoopName = 'Idle';
   /** blend weights of the looping layers (idle / run / stun / victory) */
   private loopW: Record<LoopName, number> = { Idle: 1, Run: 0, Stun: 0, Victory: 0 };
+  private loopV: Record<LoopName, number> = { Idle: 0, Run: 0, Stun: 0, Victory: 0 };
   private one: { a: THREE.AnimationAction; t0: number; end: number; fadeIn: number; fadeOut: number; name: string } | null = null;
   /** kept for the dev harness: Infinity freezes the current one-shot */
   private oneShotUntil = 0;
@@ -414,7 +415,10 @@ export class HeroView {
 
   playLoop(name: LoopName, _instant = false) {
     this.loop = name;
-    if (_instant) for (const n of LOOPS) this.loopW[n] = n === name ? 1 : 0;
+    if (_instant) for (const n of LOOPS) {
+      this.loopW[n] = n === name ? 1 : 0;
+      this.loopV[n] = 0;
+    }
   }
 
   /**
@@ -628,12 +632,17 @@ export class HeroView {
       }
       const restW = Math.max(0, 1 - oneW - prevW);
       const runTarget = this.loop === 'Run' ? 1 : this.loop === 'Idle' ? THREE.MathUtils.smoothstep(speed, 0.4, 1.4) : 0;
-      const kw = 1 - Math.exp(-dt * 9);
+      // critically damped spring per loop: blends start and settle with zero velocity, where the old
+      // exponential jumped a quarter of the way on the first frame (arms snapped when a run began)
+      const om = 10, h = Math.min(dt, 0.05);
+      let sum = 0;
       for (const n of LOOPS) {
         const goal = n === 'Run' ? runTarget : n === 'Idle' ? (this.loop === 'Idle' || this.loop === 'Run' ? 1 - runTarget : 0) : this.loop === n ? 1 : 0;
-        this.loopW[n] += (goal - this.loopW[n]) * kw;
-        this.actions.get(n)?.setEffectiveWeight(this.loopW[n] * restW);
+        this.loopV[n] += (om * om * (goal - this.loopW[n]) - 2 * om * this.loopV[n]) * h;
+        this.loopW[n] = THREE.MathUtils.clamp(this.loopW[n] + this.loopV[n] * h, 0, 1);
+        sum += this.loopW[n];
       }
+      for (const n of LOOPS) this.actions.get(n)?.setEffectiveWeight((this.loopW[n] / Math.max(1e-4, sum)) * restW);
       // stride-matched run cadence
       const goalScale = THREE.MathUtils.clamp(speed / this.runRef, 0.75, 1.45);
       this.runScale += (goalScale - this.runScale) * (1 - Math.exp(-dt * 6));
