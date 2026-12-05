@@ -556,25 +556,27 @@ export function buildClipSpecs(style: AnimStyle): ClipSpec[] {
     duration: 1.6,
     loop: true,
     pose: (t) => {
+      // two cheers per loop, each a fast thrust that overshoots and settles (a half-sine read as a
+      // metronome); a little dip on the knees just before each one
+      const u = (t / 0.8) % 1;
+      const pump = u < 0.16 ? smooth(u / 0.16) : Math.exp(-(u - 0.16) * 4.5) * (1 + 0.22 * Math.sin((u - 0.16) * 16));
+      const dip = u > 0.82 ? Math.sin(((u - 0.82) / 0.18) * Math.PI) : 0;
       if (style === 'knight') {
-        // heavy knight: no hopping; blade thrust skyward, shield braced, chest heaving, knees pumping
-        const beat = sin((t / 1.6) * Math.PI * 4);
-        const pumpK = Math.max(0, beat);
+        // heavy knight: no hopping; blade thrust skyward, shield lifted with the shout, chest heaving
         return P({
-          armL: { down: 1.0, fwd: 0.85, elbow: 1.3, twist: -0.25 },
-          armR: { down: 1.5, fwd: 2.75 - pumpK * 0.25, elbow: 0.2 + pumpK * 0.35, twist: -0.2 },
-          legL: { lift: 0.3, knee: 0.4 + pumpK * 0.2, spread: 0.16 },
-          legR: { lift: -0.15, knee: 0.3 + pumpK * 0.15, spread: 0.15 },
-          spine: [-0.15 + pumpK * 0.08, 0.1, 0],
-          chest: [-0.12, 0, 0],
-          head: [-0.3 - pumpK * 0.1, 0, 0],
-          hip: [0, -0.05 - pumpK * 0.03, 0],
+          armL: { down: 1.0, fwd: 0.85 + pump * 0.3, elbow: 1.3 - pump * 0.2, twist: -0.25 },
+          armR: { down: 1.5, fwd: 2.45 + pump * 0.35, elbow: 0.6 - pump * 0.45, twist: -0.2 },
+          legL: { lift: 0.3, knee: 0.4 + dip * 0.25 + pump * 0.08, spread: 0.16 },
+          legR: { lift: -0.15, knee: 0.3 + dip * 0.2 + pump * 0.06, spread: 0.15 },
+          spine: [-0.1 - pump * 0.1 + dip * 0.06, 0.1, 0],
+          chest: [-0.1 - pump * 0.06, 0, 0],
+          head: [-0.25 - pump * 0.2, 0, 0],
+          hip: [0, -0.04 - dip * 0.04, 0],
         });
       }
       // everyone else: weapon held high, pumped twice per loop, the body bouncing on its knees
       // (feet stay planted: no hopping)
-      const kk = (t / 1.6) * TAU;
-      const pumpV = 0.5 + 0.5 * sin(kk * 2 - 0.6);
+      const pumpV = pump;
       const raised = { down: 1.5, fwd: 2.55 - pumpV * 0.3, elbow: 0.25 + pumpV * 0.45, twist: -0.2 };
       const fist = { down: 1.15, fwd: 0.55, elbow: 1.6 + pumpV * 0.15, twist: 0.3, grip: 1.5 };
       return P({
