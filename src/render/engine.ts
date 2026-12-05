@@ -47,6 +47,9 @@ export class Engine {
   timeScale = 1;
   private yawGoal = 0;
   orbit = false;
+  /** optional smoothed camera goals (menu hero shot ↔ board view) */
+  pitchGoal: number | null = null;
+  targetGoal: THREE.Vector3 | null = null;
 
   constructor(canvas: HTMLCanvasElement) {
     this.renderer = new THREE.WebGLRenderer({
@@ -148,6 +151,16 @@ export class Engine {
     if (Math.abs(amount) > Math.abs(this.flashLevel)) this.flashLevel = amount;
   }
 
+  /** board view (default) or a custom shot */
+  setShot(pitchDeg = 47, target = new THREE.Vector3(0, 0, 0.4), instant = false) {
+    this.pitchGoal = THREE.MathUtils.degToRad(pitchDeg);
+    this.targetGoal = target;
+    if (instant) {
+      this.pitch = this.pitchGoal;
+      this.target.copy(target);
+    }
+  }
+
   setZoom(z: number) {
     this.zoomGoal = z;
   }
@@ -184,8 +197,11 @@ export class Engine {
 
   private updateCamera(dt: number) {
     this.zoom += (this.zoomGoal - this.zoom) * Math.min(1, dt * 2.5);
-    if (this.orbit) this.yawGoal += dt * 0.05;
+    if (this.orbit) this.yawGoal = Math.sin(this.time * 0.12) * 0.22;
     this.yaw += (this.yawGoal - this.yaw) * Math.min(1, dt * 3);
+    const kc = 1 - Math.exp(-dt * 3.2);
+    if (this.pitchGoal !== null) this.pitch += (this.pitchGoal - this.pitch) * kc;
+    if (this.targetGoal) this.target.lerp(this.targetGoal, kc);
     const d = this.distance * this.zoom;
     const cp = Math.cos(this.pitch);
     const pos = new THREE.Vector3(Math.sin(this.yaw) * cp * d, Math.sin(this.pitch) * d, Math.cos(this.yaw) * cp * d).add(this.target);

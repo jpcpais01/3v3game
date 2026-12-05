@@ -8,11 +8,11 @@ export default defineConfig({
       registerType: 'autoUpdate',
       includeAssets: ['icon.svg', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png'],
       manifest: {
-        name: '3v3',
-        short_name: '3v3',
-        description: 'A tactical 3v3 auto-battler. Place your heroes, watch them fight.',
-        theme_color: '#140f1f',
-        background_color: '#140f1f',
+        name: 'Heroes Arena',
+        short_name: 'Heroes Arena',
+        description: 'Heroes Arena: a tactical 3v3 auto-battler. Place your heroes, watch them fight.',
+        theme_color: '#0b0920',
+        background_color: '#07061a',
         display: 'fullscreen',
         orientation: 'portrait',
         start_url: '/',
@@ -23,7 +23,7 @@ export default defineConfig({
         ],
       },
       workbox: {
-        globPatterns: ['**/*.{js,css,html,svg,png,wasm,json}'],
+        globPatterns: ['**/*.{js,css,html,svg,png,wasm,json,woff2}'],
         maximumFileSizeToCacheInBytes: 8 * 1024 * 1024,
         navigateFallbackDenylist: [/^\/api/],
         runtimeCaching: [

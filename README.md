@@ -1,4 +1,4 @@
-# 3v3
+# Heroes Arena
 
 A mobile auto-battler in the spirit of Teamfight Tactics, built as an installable PWA.
 Each player puts 3 of 5 heroes on a hex board, then the heroes fight on their own.

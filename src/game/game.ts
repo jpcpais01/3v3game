@@ -22,10 +22,14 @@ import { hashString } from '../sim/rng';
 import type { HeroId, Placement, Team } from '../sim/types';
 import { sfx } from '../audio';
 import type { Unit } from '../sim/battle';
+import { ICON } from '../ui/icons';
+
+const SHEEN = '<span class="sheen"></span>';
 
 const WIN_ROUNDS = 3;
 const PLAN_SECONDS = 40;
-const VERSION = 'alpha 0.1';
+const VERSION = 'alpha 0.2';
+const RING_LEN = 2 * Math.PI * 30;
 
 type Phase = 'loading' | 'menu' | 'lobby' | 'plan' | 'battle' | 'result' | 'end';
 
@@ -104,7 +108,7 @@ export class Game {
   async boot() {
     const loading = document.createElement('div');
     loading.className = 'loading';
-    loading.innerHTML = `<h1 class="logo" style="font-size:96px">3v3</h1><div class="bar"><i></i></div>`;
+    loading.innerHTML = `<h1 class="logo"><span class="l1">Heroes</span><span class="l2">Arena</span></h1><div class="bar"><i></i></div><div class="tip">Summoning heroes</div>`;
     this.ui.appendChild(loading);
     const bar = loading.querySelector('.bar i') as HTMLElement;
     const step = (p: number) => (bar.style.width = `${p}%`);
@@ -145,8 +149,13 @@ export class Game {
       const left = Math.max(0, Math.ceil((this.planDeadline - performance.now()) / 1000));
       this.timerEl.textContent = `${left}s`;
       this.timerEl.classList.toggle('low', left <= 8);
+      const crest = this.timerEl.closest('.crest');
+      const fg = crest?.querySelector<SVGCircleElement>('.fg');
+      if (fg) fg.style.strokeDashoffset = String(RING_LEN * (1 - Math.max(0, (this.planDeadline - performance.now()) / (PLAN_SECONDS * 1000))));
+      crest?.classList.toggle('low', left <= 8);
       if (left <= 0 && !this.waitingForOpp) this.lockIn(true);
     }
+    if (this.phase === 'battle' || this.phase === 'result') this.updateRoster();
     if (this.fpsEl && Math.random() < 0.1) this.fpsEl.textContent = `${this.engine.fps.toFixed(0)} fps · ${this.engine.currentPixelRatio.toFixed(2)}x · ${this.vfx.particleCount}p · ${this.engine.quality.tier}`;
   }
 
@@ -162,11 +171,18 @@ export class Game {
     this.showcase = [];
     this.engine.orbit = on;
     if (!on) return;
-    HERO_IDS.forEach((id, i) => {
+    this.engine.setYaw(0);
+    this.engine.setShot(10, new THREE.Vector3(0, 1.45, 1.2));
+    this.engine.setZoom(0.62);
+    // V formation facing the camera, favourite hero in front
+    const fav = (localStorage.getItem('3v3.fav') as HeroId) || 'torvak';
+    const order = [...HERO_IDS].sort((a, b) => (a === fav ? -1 : b === fav ? 1 : 0));
+    const slots = [0, -1, 1, -2, 2];
+    order.forEach((id, i) => {
       const v = new HeroView(id, -1);
-      const a = ((i - 2) / 5) * Math.PI * 0.9;
-      v.group.position.set(Math.sin(a) * 3, 0.2, Math.cos(a) * 3 - 2.4);
-      v.faceAngle(a * 0.4);
+      const k = slots[i];
+      v.group.position.set(k * 1.25, 0.2, 2.2 - Math.abs(k) * 0.95);
+      v.faceAngle(-k * 0.16);
       v.setRingVisible(false);
       this.engine.scene.add(v.group);
       this.showcase.push(v);
@@ -179,28 +195,39 @@ export class Game {
     this.setShowcase(true);
     this.engine.setYaw(0);
     this.arena.setPerspective(0);
-    this.engine.setZoom(0.95);
+
     this.clearLayer();
     const name = localStorage.getItem('3v3.name') || `Hero${Math.floor(1000 + Math.random() * 9000)}`;
+    const fav = (localStorage.getItem('3v3.fav') as HeroId) || 'torvak';
     const s = document.createElement('div');
-    s.className = 'screen dim';
+    s.className = 'screen veil menu-screen';
     s.innerHTML = `
-      <div class="menu-top">
-        ${this.installPrompt ? '<button class="icon-btn" data-a="install" title="Install">⤓</button>' : ''}
-        <button class="icon-btn" data-a="settings" title="Settings">⚙</button>
-      </div>
-      <h1 class="logo">3v3</h1>
-      <div class="tagline">Place · Battle · Conquer</div>
-      <div class="menu">
-        <div class="name-row"><span>Name</span><input maxlength="14" value="${esc(name)}" /></div>
-        <button class="btn" data-a="ai">⚔ Battle the AI</button>
-        <div class="row">
-          <button class="btn secondary" data-a="create">Create room</button>
-          <button class="btn secondary" data-a="join">Join room</button>
+      <div class="player-bar">
+        <div class="plate">
+          <div class="avatar" style="--c:${HEROES[fav].color}"><img src="${this.portraits[fav]}" alt="" /></div>
+          <label class="nm"><small>Commander</small><input maxlength="14" value="${esc(name)}" aria-label="Your name" /></label>
+          ${ICON.edit}
         </div>
-        <button class="btn ghost" data-a="heroes">Heroes</button>
+        <span class="spacer"></span>
+        ${this.installPrompt ? `<button class="icon-btn" data-a="install" title="Install">${ICON.download}</button>` : ''}
+        <button class="icon-btn" data-a="settings" title="Settings">${ICON.gear}</button>
       </div>
-      <div class="version">3v3 · ${VERSION}</div>`;
+      <div class="title-block">
+        <h1 class="logo"><span class="l1">Heroes</span><span class="l2">Arena</span></h1>
+        <div class="tagline ornament"><span>Place · Battle · Conquer</span></div>
+      </div>
+      <div class="menu">
+        <button class="btn hero-btn" data-a="ai">${SHEEN}${ICON.swords}<span class="stack">Battle<small>vs AI</small></span></button>
+        <div class="row">
+          <button class="btn secondary" data-a="create">${ICON.plus}Create room</button>
+          <button class="btn secondary" data-a="join">${ICON.enter}Join room</button>
+        </div>
+        <div class="dock">
+          <button data-a="heroes"><span class="i">${ICON.book}</span>Heroes</button>
+          <button data-a="settings"><span class="i">${ICON.gear}</span>Settings</button>
+        </div>
+      </div>
+      <div class="version">Heroes Arena · ${VERSION}</div>`;
     const input = s.querySelector('input')!;
     input.addEventListener('change', () => localStorage.setItem('3v3.name', input.value.trim() || name));
     localStorage.setItem('3v3.name', name);
@@ -233,11 +260,13 @@ export class Game {
     this.clearLayer();
     const s = document.createElement('div');
     s.className = 'screen dim';
-    s.innerHTML = `<div class="panel">
+    s.innerHTML = `<div class="panel frame">
+        <div class="eyebrow" style="text-align:center">Online duel</div>
         <h2>Join a room</h2>
+        <div class="ornament"><i></i></div>
         <p>Enter the code your friend sees on their screen.</p>
-        <input class="code-input" maxlength="5" autocomplete="off" autocapitalize="characters" spellcheck="false" />
-        <div class="row"><button class="btn ghost" data-a="back">Back</button><button class="btn" data-a="go">Join</button></div>
+        <input class="code-input" maxlength="5" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="•••••" />
+        <div class="row"><button class="btn ghost" data-a="back">Back</button><button class="btn" data-a="go">${SHEEN}Join</button></div>
       </div>`;
     const input = s.querySelector('input')!;
     setTimeout(() => input.focus(), 50);
@@ -259,24 +288,35 @@ export class Game {
     const s = document.createElement('div');
     s.className = 'screen dim';
     const tier = this.engine.quality.tier;
-    s.innerHTML = `<div class="panel settings">
+    const seg = (v: string, label: string) => `<button data-tier="${v}" class="${tier === v ? 'on' : ''}">${label}</button>`;
+    s.innerHTML = `<div class="panel frame settings">
         <h2>Settings</h2>
-        <p>Graphics quality is picked automatically for your device. Resolution also adapts on the fly to keep the game smooth.</p>
-        <select>
-          <option value="low" ${tier === 'low' ? 'selected' : ''}>Graphics: Low (battery saver)</option>
-          <option value="medium" ${tier === 'medium' ? 'selected' : ''}>Graphics: Medium</option>
-          <option value="high" ${tier === 'high' ? 'selected' : ''}>Graphics: High</option>
-        </select>
-        <label>Sound <input type="checkbox" data-k="sound" ${sfx.muted ? '' : 'checked'} /></label>
-        <label>Show FPS <input type="checkbox" data-k="fps" ${this.fpsEl ? 'checked' : ''} /></label>
-        <button class="btn wide" data-a="back">Done</button>
+        <div class="ornament"><i></i></div>
+        <div class="group">
+          <div class="lbl">Graphics</div>
+          <div class="seg">${seg('low', 'Low')}${seg('medium', 'Medium')}${seg('high', 'High')}</div>
+          <div class="note">Picked automatically for your device. Resolution also adapts on the fly to keep the game smooth.</div>
+        </div>
+        <div class="toggle-row"><span>${ICON.sound}Sound</span><button class="switch ${sfx.muted ? '' : 'on'}" data-k="sound" aria-label="Sound"></button></div>
+        <div class="toggle-row" style="margin-bottom:18px"><span>${ICON.bolt}Show FPS</span><button class="switch ${this.fpsEl ? 'on' : ''}" data-k="fps" aria-label="Show FPS"></button></div>
+        <button class="btn wide" data-a="back">${SHEEN}Done</button>
       </div>`;
-    s.querySelector('select')!.addEventListener('change', (e) => this.engine.setTier((e.target as HTMLSelectElement).value as 'low'));
-    s.addEventListener('change', (e) => {
-      const k = (e.target as HTMLElement).getAttribute('data-k');
-      const on = (e.target as HTMLInputElement).checked;
-      if (k === 'sound') sfx.setMuted(!on);
-      if (k === 'fps') this.toggleFps(on);
+    s.addEventListener('click', (e) => {
+      const t = e.target as HTMLElement;
+      const tb = t.closest<HTMLElement>('[data-tier]');
+      if (tb) {
+        this.engine.setTier(tb.dataset.tier as 'low');
+        s.querySelectorAll('[data-tier]').forEach((x) => x.classList.toggle('on', x === tb));
+        sfx.play('click');
+      }
+      const sw = t.closest<HTMLElement>('[data-k]');
+      if (sw) {
+        const on = !sw.classList.contains('on');
+        sw.classList.toggle('on', on);
+        if (sw.dataset.k === 'sound') sfx.setMuted(!on);
+        if (sw.dataset.k === 'fps') this.toggleFps(on);
+        sfx.play('click');
+      }
     });
     s.addEventListener('click', (e) => {
       if ((e.target as HTMLElement).closest('[data-a="back"]')) this.showMenu();
@@ -298,8 +338,9 @@ export class Game {
   private showCodex() {
     this.clearLayer();
     const s = document.createElement('div');
-    s.innerHTML = `<div class="codex-head"><h2>Heroes</h2><button class="icon-btn" data-a="back">✕</button></div>
-      <div class="codex">${HERO_IDS.map((id) => this.cardHTML(id)).join('')}</div>`;
+    s.className = 'codex-screen';
+    s.innerHTML = `<div class="codex-head"><button class="icon-btn" data-a="back">${ICON.back}</button><h2>Heroes</h2></div>
+      <div class="codex">${HERO_IDS.map((id) => this.cardHTML(id, '', true)).join('')}</div>`;
     s.addEventListener('click', (e) => {
       const t = e.target as HTMLElement;
       if (t.closest('[data-a="back"]')) return this.showMenu();
@@ -309,13 +350,13 @@ export class Game {
     this.layer.appendChild(s);
   }
 
-  private cardHTML(id: HeroId, extra = '') {
+  private cardHTML(id: HeroId, extra = '', big = false) {
     const h = HEROES[id];
     return `<div class="card ${extra}" data-hero="${id}" style="--c:${h.color}">
       <img src="${this.portraits[id]}" alt="" />
-      <span class="role">${h.role}</span>
-      <span class="info" data-info="${id}">i</span>
-      <span class="nm">${h.name}</span>
+      <span class="role" title="${h.role}">${ICON[h.role]}</span>
+      ${big ? '' : `<span class="info" data-info="${id}">i</span>`}
+      <span class="nm">${h.name}${big ? `<small>${h.role}</small>` : ''}</span>
     </div>`;
   }
 
@@ -323,19 +364,21 @@ export class Game {
     const h = HEROES[id];
     const wrap = document.createElement('div');
     wrap.className = 'sheet-wrap';
-    const skill = (k: string, color: string, name: string, desc: string, meta = '') =>
-      `<div class="skill" style="--k:${color}"><div class="k">${k}${meta ? ` · ${meta}` : ''}</div><div class="n">${esc(name)}</div><div class="d">${esc(desc)}</div></div>`;
+    localStorage.setItem('3v3.fav', id);
+    const skill = (k: string, glyph: string, color: string, name: string, desc: string, meta = '') =>
+      `<div class="skill" style="--k:${color}"><span class="badge"><b>${glyph}</b></span><div class="k">${k}${meta ? ` · ${meta}` : ''}</div><div class="n">${esc(name)}</div><div class="d">${esc(desc)}</div></div>`;
+    const MAX: Partial<Record<string, number>> = { health: 1300, might: 100, arcana: 150, guard: 70, ward: 60, tempo: 1.1, reach: 6, stride: 3.6, haste: 30, precision: 0.4 };
     wrap.innerHTML = `<div class="sheet" style="--c:${h.color}">
-      <button class="icon-btn close" data-a="close">✕</button>
-      <div class="sheet-head"><img src="${this.portraits[id]}" alt="" /><div>
-        <h3>${h.name}</h3><div class="title">${h.title}</div><span class="tag">${h.role}</span></div></div>
+      <button class="icon-btn close" data-a="close">${ICON.close}</button>
+      <div class="sheet-head"><img class="splash" src="${this.portraits[id]}" alt="" /><div class="txt">
+        <h3>${h.name}</h3><div class="title">${h.title}</div><span class="tag">${ICON[h.role]}${h.role}</span></div></div>
       <div class="lore">${esc(h.lore)}</div>
-      <div class="stats">${STAT_LABELS.map(([k, label, f]) => `<div class="stat"><b>${f(h.stats[k])}</b><span>${label}</span></div>`).join('')}</div>
+      <div class="stats">${STAT_LABELS.map(([k, label, f]) => `<div class="stat"><span>${label}</span><b>${f(h.stats[k])}</b><div class="meter"><i style="transform:scaleX(${Math.min(1, h.stats[k] / (MAX[k] ?? 1))})"></i></div></div>`).join('')}</div>
       <div class="skills">
-        ${skill('Passive', '#9fd8ff', h.passive.name, h.passive.desc)}
-        ${skill('Basic attack', '#d9cbb8', h.basic.name, h.basic.desc)}
-        ${skill('Ability', '#7dff9a', h.ability.name, h.ability.desc, `${h.ability.cd}s cooldown`)}
-        ${skill('Special', '#ffd36a', h.special.name, h.special.desc, `${h.surgeMax} Surge`)}
+        ${skill('Passive', 'P', '#9fd8ff', h.passive.name, h.passive.desc)}
+        ${skill('Basic attack', 'A', '#e6d6bf', h.basic.name, h.basic.desc)}
+        ${skill('Ability', 'Q', '#7dff9a', h.ability.name, h.ability.desc, `${h.ability.cd}s cooldown`)}
+        ${skill('Special', 'R', '#ffd36a', h.special.name, h.special.desc, `${h.surgeMax} Surge`)}
       </div>
       <div class="glossary"><b>Might</b> powers physical hits, <b>Arcana</b> powers spells. <b>Guard</b> and <b>Ward</b> reduce physical and magic damage. <b>Haste</b> shortens cooldowns, <b>Tempo</b> is attacks per second, <b>Reach</b> is attack range. <b>Surge</b> fills as heroes attack and take damage; when full they unleash their Special.</div>
     </div>`;
@@ -350,6 +393,7 @@ export class Game {
     const t = document.createElement('div');
     t.className = 'toast';
     t.textContent = msg;
+    t.classList.add('passthrough');
     this.ui.appendChild(t);
     setTimeout(() => t.remove(), ms);
   }
@@ -377,19 +421,27 @@ export class Game {
       const s = document.createElement('div');
       s.className = 'screen dim';
       const link = `${location.origin}${location.pathname}?room=${code}`;
-      s.innerHTML = `<div class="panel">
+      const fav = (localStorage.getItem('3v3.fav') as HeroId) || 'torvak';
+      s.innerHTML = `<div class="panel frame">
+          <div class="eyebrow" style="text-align:center">Online duel</div>
           <h2>${creating ? 'Room created' : 'Joining room'}</h2>
-          <p>${creating ? 'Send this code (or the link) to a friend. The match starts as soon as they join.' : 'Connecting to your friend’s room…'}</p>
-          <div class="code">${code}</div>
+          <div class="ornament"><i></i></div>
+          <p>${creating ? 'Send this code or the link to a friend. The match starts as soon as they join.' : 'Connecting to your friend’s room…'}</p>
+          <div class="code">${code.split('').map((c) => `<b>${c}</b>`).join('')}</div>
+          <div class="lobby-vs">
+            <div class="slot"><div class="avatar" style="--c:${HEROES[fav].color}"><img src="${this.portraits[fav]}" alt="" /></div><span>${esc(this.myName)}</span></div>
+            <em>VS</em>
+            <div class="slot empty"><div class="avatar">${ICON.user}</div><span>Waiting…</span></div>
+          </div>
           <div class="status-line"><span class="spinner"></span><span>${esc(status)}</span></div>
-          <div class="row"><button class="btn ghost" data-a="back">Leave</button><button class="btn secondary" data-a="share">Share link</button></div>
+          <div class="row"><button class="btn ghost" data-a="back">Leave</button><button class="btn secondary" data-a="share">${ICON.share}Invite</button></div>
         </div>`;
       s.addEventListener('click', async (e) => {
         const a = (e.target as HTMLElement).closest('[data-a]')?.getAttribute('data-a');
         if (a === 'back') this.showMenu();
         if (a === 'share') {
           try {
-            if (navigator.share) await navigator.share({ title: '3v3', text: `Fight me in 3v3! Room ${code}`, url: link });
+            if (navigator.share) await navigator.share({ title: 'Heroes Arena', text: `Fight me in Heroes Arena! Room ${code}`, url: link });
             else {
               await navigator.clipboard.writeText(link);
               this.toast('Link copied');
@@ -488,6 +540,7 @@ export class Game {
     this.vfx.clear();
     this.engine.setYaw(m.myTeam === 1 ? Math.PI : 0);
     this.arena.setPerspective(m.myTeam);
+    this.engine.setShot();
     this.engine.setZoom(1);
     this.arena.setSeamIntensity(1);
     this.waitingForOpp = false;
@@ -503,9 +556,11 @@ export class Game {
   private scoreHTML() {
     const m = this.match!;
     const pips = (n: number) => Array.from({ length: WIN_ROUNDS }, (_, i) => `<i class="pip ${i < n ? 'on' : ''}"></i>`).join('');
+    const timed = m.mode === 'online' && this.phase === 'plan';
     return `<div class="score">
       <div class="side ally"><span class="who">${esc(m.myName)}</span><div class="pips">${pips(m.score[0])}</div></div>
-      <div class="round-label"><b>ROUND</b><span>${m.round}</span>${m.mode === 'online' && this.phase === 'plan' ? '<span class="timer">40s</span>' : ''}</div>
+      <div class="crest">${timed ? `<svg class="ring" viewBox="0 0 66 66"><circle class="fg" cx="33" cy="33" r="30" stroke-dasharray="${RING_LEN}" stroke-dashoffset="0"/></svg>` : ''}
+        <div class="rl"><b>ROUND</b><span>${m.round}</span></div>${timed ? '<span class="timer">40s</span>' : ''}</div>
       <div class="side enemy"><span class="who">${esc(m.oppName)}</span><div class="pips">${pips(m.score[1])}</div></div>
     </div>`;
   }
@@ -515,17 +570,17 @@ export class Game {
     const m = this.match!;
     const top = document.createElement('div');
     top.className = 'topbar';
-    top.innerHTML = `<button class="icon-btn" data-a="quit">✕</button>${this.scoreHTML()}<button class="icon-btn" data-a="help">?</button>`;
+    top.innerHTML = `<button class="icon-btn" data-a="quit">${ICON.close}</button>${this.scoreHTML()}<button class="icon-btn" data-a="help">${ICON.help}</button>`;
     this.layer.appendChild(top);
     this.timerEl = top.querySelector('.timer');
     const hint = document.createElement('div');
     hint.className = 'hint passthrough';
-    hint.textContent = m.round === 1 ? 'Drag 3 heroes onto your side of the board' : 'Adjust your line-up, then fight!';
+    hint.textContent = m.round === 1 ? 'Tap or drag 3 heroes onto your side' : 'Adjust your line-up, then fight!';
     this.layer.appendChild(hint);
     const tray = document.createElement('div');
     tray.className = 'tray';
     tray.innerHTML = `<div class="cards">${HERO_IDS.map((id) => this.cardHTML(id)).join('')}</div>
-      <div class="tray-actions"><span class="count"></span><button class="btn" data-a="fight">Fight!</button></div>`;
+      <div class="tray-actions"><button class="btn hero-btn" data-a="fight">${SHEEN}${ICON.swords}<span class="lbl">Fight</span></button><span class="count"><i></i><i></i><i></i></span></div>`;
     this.layer.appendChild(tray);
     top.addEventListener('click', (e) => {
       const a = (e.target as HTMLElement).closest('[data-a]')?.getAttribute('data-a');
@@ -540,10 +595,13 @@ export class Game {
     if (!this.planner) return;
     const n = this.planner.slots.length;
     this.layer.querySelectorAll<HTMLElement>('.tray .card').forEach((c) => c.classList.toggle('placed', this.planner!.has(c.dataset.hero as HeroId)));
-    const count = this.layer.querySelector('.count');
-    if (count) count.textContent = `${n}/3`;
+    this.layer.querySelectorAll('.count i').forEach((p, i) => p.classList.toggle('on', i < n));
     const fight = this.layer.querySelector<HTMLButtonElement>('[data-a="fight"]');
-    if (fight && !this.waitingForOpp) fight.disabled = n < 3;
+    if (fight && !this.waitingForOpp) {
+      fight.disabled = n < 3;
+      const lbl = fight.querySelector('.lbl');
+      if (lbl) lbl.textContent = n < 3 ? `Place ${3 - n} more` : 'Fight';
+    }
   }
 
   /** Pointer handling for dragging cards → board, and board → board/off. */
@@ -693,14 +751,14 @@ export class Game {
       onOvertime: () => {
         const s = document.createElement('div');
         s.className = 'storm passthrough';
-        s.textContent = 'SUDDEN STORM · DAMAGE RISING';
+        s.innerHTML = `${ICON.bolt}Sudden storm · damage rising${ICON.bolt}`;
         this.hud.appendChild(s);
       },
     });
     this.battle.reveal(m.myTeam === 0 ? 1 : 0);
     this.arena.setSeamIntensity(1.6);
     this.renderBattleHud(mine, opp);
-    this.engine.setZoom(0.93);
+    this.engine.setZoom(0.86);
     setTimeout(() => {
       if (!this.battle) return;
       const f = document.createElement('div');
@@ -716,27 +774,61 @@ export class Game {
 
   private renderBattleHud(mine: Placement[], opp: Placement[]) {
     this.clearLayer();
-    const m = this.match!;
     const top = document.createElement('div');
     top.className = 'topbar';
-    top.innerHTML = `<button class="icon-btn" data-a="quit">✕</button>${this.scoreHTML()}<button class="icon-btn" data-a="speed">1×</button>`;
+    top.innerHTML = `<button class="icon-btn" data-a="quit">${ICON.close}</button>${this.scoreHTML()}<button class="icon-btn speed-btn" data-a="speed">1×${ICON.fast}</button>`;
     top.addEventListener('click', (e) => {
       const a = (e.target as HTMLElement).closest('[data-a]');
       if (!a) return;
       if (a.getAttribute('data-a') === 'quit') this.showMenu();
       if (a.getAttribute('data-a') === 'speed' && this.battle) {
         this.battle.speed = this.battle.speed === 1 ? 2 : 1;
-        a.textContent = `${this.battle.speed}×`;
+        a.innerHTML = `${this.battle.speed}×${ICON.fast}`;
+        a.classList.toggle('on', this.battle.speed > 1);
+        sfx.play('click');
       }
     });
     this.layer.appendChild(top);
+    // team rosters: live health and surge for all six heroes
+    const roster = document.createElement('div');
+    roster.className = 'roster passthrough';
+    this.layer.appendChild(roster);
+    this.rosterEl = roster;
+    this.rosterBuilt = false;
     const vs = document.createElement('div');
     vs.className = 'banner';
-    const icons = (p: Placement[], team: string) => p.map((x) => `<img style="--c:${team}" src="${this.portraits[x.hero]}" />`).join('');
-    vs.innerHTML = `<div class="vs"><div class="team">${icons(mine, '#3aa0ff')}</div><div class="x">VS</div><div class="team">${icons(opp, '#ff4a5a')}</div></div>`;
+    const icons = (p: Placement[]) => p.map((x) => `<img style="--c:${HEROES[x.hero].color}" src="${this.portraits[x.hero]}" />`).join('');
+    vs.innerHTML = `<div class="vs"><div class="team l">${icons(mine)}</div><div class="x">VS</div><div class="team r">${icons(opp)}</div></div>`;
     this.hud.appendChild(vs);
-    setTimeout(() => vs.remove(), 1700);
-    void m;
+    setTimeout(() => vs.remove(), 2000);
+  }
+
+  private rosterEl: HTMLDivElement | null = null;
+  private rosterBuilt = false;
+  private rosterAcc = 0;
+  private updateRoster() {
+    const el = this.rosterEl;
+    const b = this.battle;
+    const m = this.match;
+    if (!el || !b || !m || !el.isConnected) return;
+    if (!this.rosterBuilt) {
+      this.rosterBuilt = true;
+      const unit = (u: Unit) => `<div class="unit" data-uid="${u.uid}"><div class="face" style="--c:${u.def.color}"><img src="${this.portraits[u.def.id]}" alt="" /></div><div class="bars"><i></i></div><div class="sbar"><i></i></div></div>`;
+      const mine = b.battle.units.filter((u) => u.team === m.myTeam);
+      const theirs = b.battle.units.filter((u) => u.team !== m.myTeam);
+      el.innerHTML = `<div class="team ally">${mine.map(unit).join('')}</div><div class="team enemy">${theirs.map(unit).join('')}</div>`;
+    }
+    this.rosterAcc++;
+    if (this.rosterAcc % 3) return;
+    for (const u of b.battle.units) {
+      const n = el.querySelector<HTMLElement>(`[data-uid="${u.uid}"]`);
+      if (!n) continue;
+      (n.querySelector('.bars i') as HTMLElement).style.transform = `scaleX(${Math.max(0, u.hp / u.maxHp)})`;
+      const sb = n.querySelector('.sbar i') as HTMLElement;
+      sb.style.transform = `scaleX(${Math.min(1, u.surge / u.def.surgeMax)})`;
+      sb.classList.toggle('full', u.surge >= u.def.surgeMax);
+      n.classList.toggle('dead', !u.alive);
+    }
   }
 
   private specialBanner(u: Unit) {
@@ -745,11 +837,11 @@ export class Game {
     const b = document.createElement('div');
     b.className = `special-banner ${ally ? '' : 'enemy'}`;
     const live = this.hud.querySelectorAll('.special-banner').length;
-    if (live) b.style.marginTop = `${live * 64}px`;
     b.style.setProperty('--c', u.def.color);
-    b.innerHTML = `<img src="${this.portraits[u.def.id]}" /><div><small>${u.def.name}</small><b>${u.def.special.name}</b></div>`;
+    if (live) b.style.marginTop = `${live * 80}px`;
+    b.innerHTML = `<span class="shine"></span><img src="${this.portraits[u.def.id]}" /><div><small>${u.def.name} · Special</small><b>${u.def.special.name}</b></div>`;
     this.hud.appendChild(b);
-    setTimeout(() => b.remove(), 1500);
+    setTimeout(() => b.remove(), 1600);
   }
 
   private onBattleEnd(winner: Team | -1) {
@@ -777,23 +869,27 @@ export class Game {
     const mvp = units[0];
     this.clearLayer();
     const s = document.createElement('div');
-    s.className = 'screen dim';
     const title = over ? (m.score[0] > m.score[1] ? 'Victory' : 'Defeat') : draw ? 'Draw' : iWon ? 'Round won' : 'Round lost';
     const cls = over ? (m.score[0] > m.score[1] ? 'win' : 'lose') : draw ? 'draw' : iWon ? 'win' : 'lose';
+    s.className = `screen dim result ${cls}`;
     s.innerHTML = `
-      <h1 class="result-title ${cls}">${title}</h1>
-      <div class="result-sub">${over ? 'Match over' : `Round ${m.round}`} · ${m.score[0]} – ${m.score[1]}</div>
-      <div class="dmg-list">${units
+      <div class="rays passthrough"></div>
+      <div class="result-emblem">
+        <h1 class="result-title ${cls}">${title}</h1>
+        <div class="result-sub ornament"><span>${over ? 'Match over' : `Round ${m.round}`}</span></div>
+        <div class="bigscore"><span class="a">${m.score[0]}</span><i></i><span class="b">${m.score[1]}</span></div>
+      </div>
+      <div class="dmg-panel frame"><div class="eyebrow">Damage dealt</div><div class="dmg-list">${units
         .map(
-          (u) => `<div class="dmg-row"><img src="${this.portraits[u.def.id]}" />
-          <div class="dmg-bar ${u.team === m.myTeam ? 'ally' : 'enemy'}"><i style="width:${(u.damageDealt / maxD) * 100}%"></i></div>
-          <span>${u.damageDealt}${u === mvp ? '<span class="mvp">MVP</span>' : ''}${u.healingDone > 50 ? ` <span style="color:#7dff9a">+${u.healingDone}</span>` : ''}</span></div>`,
+          (u, i) => `<div class="dmg-row ${u.team === m.myTeam ? 'ally' : 'enemy'}" style="animation-delay:${0.3 + i * 0.06}s"><div class="face" style="--c:${u.def.color}"><img src="${this.portraits[u.def.id]}" /></div>
+          <div><div class="meta"><b>${u.def.name}${u === mvp ? `<span class="mvp">${ICON.crown}MVP</span>` : ''}</b><span>${u.damageDealt.toLocaleString()}${u.healingDone > 50 ? `<span class="heal-amt">+${u.healingDone.toLocaleString()}</span>` : ''}</span></div>
+          <div class="dmg-bar"><i style="width:${(u.damageDealt / maxD) * 100}%"></i></div></div></div>`,
         )
-        .join('')}</div>
+        .join('')}</div></div>
       <div class="menu">${
         over
-          ? `<button class="btn" data-a="rematch">${m.mode === 'online' ? 'Rematch' : 'Play again'}</button><button class="btn ghost" data-a="menu">Main menu</button>`
-          : `<button class="btn" data-a="next">Next round</button>`
+          ? `<button class="btn hero-btn" data-a="rematch">${SHEEN}${m.mode === 'online' ? 'Rematch' : 'Play again'}</button><button class="btn ghost" data-a="menu">Main menu</button>`
+          : `<button class="btn hero-btn" data-a="next">${SHEEN}Next round</button>`
       }</div>`;
     s.addEventListener('click', (e) => {
       const a = (e.target as HTMLElement).closest('[data-a]')?.getAttribute('data-a');

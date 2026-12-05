@@ -31,7 +31,7 @@ export class Overhead {
     if (!b) {
       const el = document.createElement('div');
       el.className = 'hpbar ' + (s.ally ? 'ally' : 'enemy');
-      el.innerHTML = '<div class="hp-bg"><div class="hp-lag"></div><div class="hp-fill"></div><div class="hp-shield"></div><div class="hp-ticks"></div></div><div class="su-bg"><div class="su-fill"></div></div>';
+      el.innerHTML = '<i class="gem"></i><div class="hp-bg"><div class="hp-lag"></div><div class="hp-fill"></div><div class="hp-shield"></div><div class="hp-ticks"></div></div><div class="su-bg"><div class="su-fill"></div></div>';
       this.root.appendChild(el);
       b = {
         el,
@@ -65,6 +65,7 @@ export class Overhead {
       for (let i = 1; i <= n; i++) if ((i * 250) / total < 0.999) html += `<i style="left:${((i * 250) / total) * 100}%"${i % 4 === 0 ? ' class="big"' : ''}></i>`;
       b.ticks.innerHTML = html;
     }
+    b.el.classList.toggle('stunned', s.stunned);
     b.el.style.transform = `translate3d(${s.x}px, ${s.y}px, 0)`;
   }
 
