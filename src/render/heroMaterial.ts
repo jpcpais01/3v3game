@@ -68,7 +68,9 @@ export function patchHeroMaterial(mat: THREE.MeshStandardMaterial, fx: HeroFx, p
            vec3 vdir = normalize(vViewPosition);
            float rim = pow(1.0 - clamp(dot(normal, vdir), 0.0, 1.0), 3.0);
            totalEmissiveRadiance += uRim * rim;
-           totalEmissiveRadiance += uFlash;
+           // hit flash: a hot rim with a lighter body tint, so the model keeps its shading
+           float rim1 = pow(1.0 - clamp(dot(normal, vdir), 0.0, 1.0), 1.6);
+           totalEmissiveRadiance += uFlash * (0.22 * diffuseColor.rgb + 0.06 + rim1 * 1.5);
            if (uDissolve > 0.0) totalEmissiveRadiance += uDissolveColor * smoothstep(0.09, 0.0, dn - uDissolve) * 6.0;
          }`,
       );

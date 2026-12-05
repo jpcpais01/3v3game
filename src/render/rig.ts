@@ -374,7 +374,7 @@ function stance(style: AnimStyle): PoseSpec {
       };
     case 'mage':
       return {
-        armL: { down: 1.0, fwd: 0.45, elbow: 1.2, twist: 0.3, wrist: -0.4 }, // open palm with flame
+        armL: { down: 1.1, fwd: 0.5, elbow: 1.2, twist: -0.25, wrist: -0.4 }, // open palm with flame
         armR: { down: 1.25, fwd: 0.2, elbow: 0.9 }, // holding staff upright
         legL: { lift: 0.06, spread: 0.08, knee: 0.1 },
         legR: { lift: -0.04, spread: 0.06, knee: 0.08 },
@@ -406,7 +406,7 @@ function stance(style: AnimStyle): PoseSpec {
       };
     case 'druid':
       return {
-        armL: { down: 1.1, fwd: 0.25, elbow: 0.6, twist: 0.4, wrist: -0.5 },
+        armL: { down: 1.25, fwd: 0.2, elbow: 0.55, twist: -0.35, wrist: -0.3 },
         armR: { down: 1.2, fwd: 0.25, elbow: 1.0 },
         legL: { lift: 0.05, spread: 0.06, knee: 0.08 },
         legR: { spread: 0.06, knee: 0.05 },
@@ -774,28 +774,33 @@ function styleClips(style: AnimStyle, st: (o?: PoseSpec) => Pose): ClipSpec[] {
         },
       ];
     case 'archer': {
-      // drawing pose: bow arm straight forward, string hand at the cheek
+      // archery stance: body turned side-on (left shoulder to the target), bow arm
+      // straight out at the target, string hand anchored at the cheek, head looking down the arrow
+      const AIM = { yaw: -1.3, spine: 0.15, chest: 0.05 };
+      const bowFwd = Math.PI / 2 - (-(AIM.yaw + AIM.spine + AIM.chest)); // arm angle that points at the target
       const draw = (extra: PoseSpec = {}) =>
         st({
-          armL: { down: 0.05, fwd: 1.45, elbow: 0.05, twist: 0, wrist: 0 },
-          armR: { down: 0.1, fwd: 1.1, elbow: 2.3, twist: 0.2 },
-          spine: [0, 0.75, 0],
-          chest: [0, 0.25, 0],
-          head: [0, -0.95, 0],
-          legL: { lift: 0.25, spread: 0.14, knee: 0.2 },
-          legR: { lift: -0.25, spread: 0.14, knee: 0.15 },
-          yaw: -0.15,
+          armL: { down: 0.02, fwd: bowFwd, elbow: 0.05, twist: 0, wrist: 0 },
+          armR: { down: 0.05, fwd: 1.45, elbow: 2.35, twist: 0.25 },
+          spine: [0, AIM.spine, 0],
+          chest: [0, AIM.chest, 0],
+          neck: [0, 0.6, 0],
+          head: [0.05, 1.1, 0],
+          legL: { lift: 0.3, spread: 0.22, knee: 0.18 },
+          legR: { lift: -0.2, spread: 0.2, knee: 0.12 },
+          yaw: AIM.yaw,
           ...extra,
         });
       const release = st({
-        armL: { down: 0.05, fwd: 1.45, elbow: 0.05 },
-        armR: { down: -0.1, fwd: 0.3, elbow: 0.6, twist: 0.4 },
-        spine: [-0.05, 0.75, 0],
-        chest: [0, 0.25, 0],
-        head: [0, -0.95, 0],
-        legL: { lift: 0.25, spread: 0.14, knee: 0.2 },
-        legR: { lift: -0.25, spread: 0.14, knee: 0.15 },
-        yaw: -0.15,
+        armL: { down: 0.02, fwd: bowFwd, elbow: 0.05 },
+        armR: { down: -0.15, fwd: 0.4, elbow: 0.7, twist: 0.4 },
+        spine: [-0.05, AIM.spine, 0],
+        chest: [0, AIM.chest, 0],
+        neck: [0, 0.6, 0],
+        head: [0.05, 1.1, 0],
+        legL: { lift: 0.3, spread: 0.22, knee: 0.18 },
+        legR: { lift: -0.2, spread: 0.2, knee: 0.12 },
+        yaw: AIM.yaw,
       });
       return [
         {
@@ -819,8 +824,8 @@ function styleClips(style: AnimStyle, st: (o?: PoseSpec) => Pose): ClipSpec[] {
           impact: 0.6,
           pose: keys([
             [0, st()],
-            [0.25, draw({ spine: [-0.2, 0.75, 0], legR: { lift: -0.4, knee: 0.4 }, hip: [0, -0.04, -0.03] })],
-            [0.5, draw({ spine: [-0.25, 0.8, 0], armR: { down: 0.1, fwd: 0.95, elbow: 2.45, twist: 0.3 }, legR: { lift: -0.45, knee: 0.45 }, hip: [0, -0.05, -0.04] })],
+            [0.25, draw({ spine: [-0.2, AIM.spine, 0], legR: { lift: -0.4, knee: 0.4 }, hip: [0, -0.04, -0.03] })],
+            [0.5, draw({ spine: [-0.25, AIM.spine + 0.05, 0], armR: { down: 0.1, fwd: 1.3, elbow: 2.5, twist: 0.3 }, legR: { lift: -0.45, knee: 0.45 }, hip: [0, -0.05, -0.04] })],
             [0.53, { ...release, hip: [0, -0.04, -0.02] }, easeOut],
             [0.85, st()],
           ]),
