@@ -9,6 +9,7 @@ import '@fontsource/barlow-condensed/latin-700.css';
 import '@fontsource/barlow-condensed/latin-800.css';
 import '@fontsource/barlow-condensed/latin-800-italic.css';
 import './ui/style.css';
+import './ui/hud.css';
 const q = new URLSearchParams(location.search);
 if (q.has('dev')) import('./devtest').then((m) => m.devtest());
 else import('./game/game').then(({ Game }) => new Game().boot());
