@@ -250,6 +250,7 @@ function noise1(x: number) {
 export const DBG = { skip: new Set<string>() };
 
 export type LoopName = 'Idle' | 'Run' | 'Stun' | 'Victory';
+export type OneShotName = 'Attack' | 'Attack2' | 'Cast' | 'Special' | 'Death' | 'Hit' | 'Flourish';
 const LOOPS: LoopName[] = ['Idle', 'Run', 'Stun', 'Victory'];
 const RUN_CYCLE = 0.62;
 
@@ -410,6 +411,7 @@ export class HeroView {
     this.mixed = [];
     this.one = null;
     this.prevOne = null;
+    this.pending = null;
     this.oneShotUntil = Infinity;
   }
 
@@ -425,7 +427,8 @@ export class HeroView {
    * Play a one-shot clip so its impact frame lands `impactIn` seconds from now
    * (keeps animation in sync with the simulation's hit timing).
    */
-  playOnce(name: 'Attack' | 'Attack2' | 'Cast' | 'Special' | 'Death' | 'Hit' | 'Flourish', impactIn?: number, total?: number) {
+  playOnce(name: OneShotName, impactIn?: number, total?: number) {
+    if (name === 'Hit' && this.pending) return; // a strike is about to start: don't let a flinch cancel it
     if (name === 'Attack2' && !this.actions.has('Attack2')) name = 'Attack';
     let clipName: string = name;
     if ((name === 'Attack' || name === 'Attack2') && this.actions.has('Attack3')) {
@@ -437,11 +440,40 @@ export class HeroView {
     // two ways to fall
     if (name === 'Death' && this.actions.has('Death2') && Math.random() < 0.5) clipName = 'Death2';
     if (name === 'Hit' && this.actions.has('Hit2') && Math.random() < 0.5) clipName = 'Hit2';
+    this.pending = null;
+    const a0 = this.actions.get(clipName);
+    if (!a0) return;
+    // a long wind-up used to play the whole swing in slow motion (down to 0.5x: floaty, robotic); instead
+    // hold the stance a beat and strike at about natural speed so the hit still lands on the sim's beat
+    if (impactIn !== undefined && impactIn > 0 && !this.archery && name !== 'Death') {
+      const lead = (a0.getClip().duration * (a0.getClip().userData.impact as number)) / 0.9;
+      if (impactIn - lead > 0.05) {
+        this.pending = { name, clipName, at: this.time + (impactIn - lead), impactIn: lead, total };
+        return;
+      }
+    }
+    this.startClip(name, clipName, impactIn, total);
+  }
+
+  private pending: { name: OneShotName; clipName: string; at: number; impactIn: number; total?: number } | null = null;
+
+  private startClip(name: OneShotName, clipName: string, impactIn?: number, total?: number) {
     const a = this.actions.get(clipName);
     if (!a) return;
     const clip = a.getClip();
     let scale = 1;
-    if (impactIn !== undefined && impactIn > 0) scale = THREE.MathUtils.clamp((clip.duration * (clip.userData.impact as number)) / impactIn, 0.5, 3);
+    let start = 0;
+    if (impactIn !== undefined && impactIn > 0) {
+      const hitAt = clip.duration * (clip.userData.impact as number);
+      scale = THREE.MathUtils.clamp(hitAt / impactIn, 0.5, 3);
+      // a short wind-up used to fast-forward the whole swing (up to 3x: twitchy, robotic); instead play at
+      // most 1.3x and start part-way into the wind-up so the hit still lands on the sim's beat
+      // (not for the archer: her arm IK reads the clip's progress as shot phases)
+      if (scale > 1.3 && !this.archery) {
+        start = Math.max(0, hitAt - 1.3 * impactIn);
+        scale = Math.max(0.5, (hitAt - start) / impactIn);
+      }
+    }
     else if (total) scale = THREE.MathUtils.clamp(clip.duration / total, 0.5, 3);
     // quick strikes still ease in over a few frames: a 1-2 frame snap made arms jump 2-3 rad in one frame
     const fadeIn = name === 'Attack' || name === 'Attack2' ? 0.11 : name === 'Hit' ? 0.08 : 0.14;
@@ -462,7 +494,8 @@ export class HeroView {
       this.prevOne = null;
     }
     act.reset().setEffectiveTimeScale(scale).setEffectiveWeight(0).play();
-    const dur = clip.duration / scale;
+    act.time = start;
+    const dur = (clip.duration - start) / scale;
     this.one = { a: act, t0: this.time, end: name === 'Death' ? Infinity : this.time + dur, fadeIn, fadeOut: Math.min(0.22, dur * 0.3), name };
     this.oneShotUntil = name === 'Death' ? Infinity : this.time + dur;
   }
@@ -572,7 +605,7 @@ export class HeroView {
 
   /** true while a one-shot (attack / cast / special) is driving the body */
   get acting() {
-    return !!this.one && this.one.name !== 'Death';
+    return (!!this.one && this.one.name !== 'Death') || !!this.pending;
   }
   get speed() {
     return Math.hypot(this.vel.x, this.vel.z);
@@ -603,6 +636,11 @@ export class HeroView {
       this.freeze -= dt;
       adt = dt * 0.03;
     } else this.freezeAmp = 0;
+    if (this.pending && this.time >= this.pending.at) {
+      const pd = this.pending;
+      this.pending = null;
+      if (!this.dead) this.startClip(pd.name, pd.clipName, pd.impactIn, pd.total);
+    }
     if (!dev) {
       // ── layer weights
       let oneW = 0;
