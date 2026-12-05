@@ -50,6 +50,7 @@ interface UnitVis {
   emitAcc: number;
   stepAcc?: number;
   atkN?: number;
+  sep: THREE.Vector2;
 }
 
 export interface BattleHooks {
@@ -92,6 +93,7 @@ export class BattleView {
       this.units.push({
         view,
         prev: new THREE.Vector2(u.x, u.z),
+        sep: new THREE.Vector2(),
         cur: new THREE.Vector2(u.x, u.z),
         shieldColor: '#9fd8ff',
         stunUntil: 0,
@@ -183,10 +185,47 @@ export class BattleView {
       }
     }
     const alpha = this.playing ? Math.min(1, this.acc / DT) : 1;
+    this.separate(dt, alpha);
     for (let i = 0; i < this.units.length; i++) this.updateUnit(i, dt, alpha);
     this.overhead.flush();
     this.updateProjectiles(dt);
   }
+
+  /**
+   * Visual personal space: bodies that the sim lets overlap (melee pile-ups, blinks)
+   * are eased apart on screen so silhouettes never merge. Purely cosmetic.
+   */
+  private separate(dt: number, alpha: number) {
+    const n = this.units.length;
+    const want = this.sepTmp;
+    for (let i = 0; i < n; i++) want[i] = (want[i] ?? new THREE.Vector2()).set(0, 0);
+    const px = (i: number) => this.units[i].prev.x + (this.units[i].cur.x - this.units[i].prev.x) * alpha;
+    const pz = (i: number) => this.units[i].prev.y + (this.units[i].cur.y - this.units[i].prev.y) * alpha;
+    for (let i = 0; i < n; i++) {
+      if (!this.battle.units[i].alive) continue;
+      for (let j = i + 1; j < n; j++) {
+        if (!this.battle.units[j].alive) continue;
+        const min = (this.units[i].view.height + this.units[j].view.height) * 0.3;
+        let dx = px(j) - px(i);
+        let dz = pz(j) - pz(i);
+        let d = Math.hypot(dx, dz);
+        if (d >= min) continue;
+        if (d < 1e-4) {
+          dx = i < j ? 1 : -1;
+          dz = 0;
+          d = 1;
+        }
+        const push = ((min - d) / 2) * 0.9;
+        want[i].x -= (dx / d) * push;
+        want[i].y -= (dz / d) * push;
+        want[j].x += (dx / d) * push;
+        want[j].y += (dz / d) * push;
+      }
+    }
+    const k = 1 - Math.exp(-dt * 8);
+    for (let i = 0; i < n; i++) this.units[i].sep.lerp(want[i], k);
+  }
+  private sepTmp: THREE.Vector2[] = [];
 
   private updateUnit(i: number, dt: number, alpha: number) {
     const u = this.battle.units[i];
@@ -194,7 +233,7 @@ export class BattleView {
     const v = vis.view;
     const x = vis.prev.x + (vis.cur.x - vis.prev.x) * alpha;
     const z = vis.prev.y + (vis.cur.y - vis.prev.y) * alpha;
-    v.group.position.set(x, 0.2, z);
+    v.group.position.set(x + vis.sep.x, 0.2, z + vis.sep.y);
     if (u.alive) {
       v.faceAngle(Math.atan2(u.fx, u.fz));
       const stunned = this.battle.has(u, 'stun');

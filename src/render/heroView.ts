@@ -409,10 +409,10 @@ export class HeroView {
     const fwd = px * Math.sin(this.yaw) + pz * Math.cos(this.yaw);
     const side = px * Math.cos(this.yaw) - pz * Math.sin(this.yaw);
     const s = Math.min(1.2, strength);
-    this.hitRotVel.x += -fwd * 9 * s; // pushed back → lean back
-    this.hitRotVel.y += side * 7 * s;
-    this.kbVel.x += px * 1.6 * s;
-    this.kbVel.y += pz * 1.6 * s;
+    this.hitRotVel.x += -fwd * 13 * s; // pushed back → lean back
+    this.hitRotVel.y += side * 10 * s;
+    this.kbVel.x += px * 5 * s;
+    this.kbVel.y += pz * 5 * s;
   }
 
   private lungeAt = -1;

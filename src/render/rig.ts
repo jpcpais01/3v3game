@@ -501,15 +501,17 @@ export function buildClipSpecs(style: AnimStyle): ClipSpec[] {
     },
   });
 
-  // ── hit reaction (short)
+  // ── hit reaction: head snaps back, torso recoils, arms fling, a stumble step back
   clips.push({
     name: 'Hit',
-    duration: 0.35,
+    duration: 0.5,
     loop: false,
     pose: keys([
       [0, st()],
-      [0.07, st({ spine: [-0.25, 0.1, 0.06], chest: [-0.15, 0, 0], head: [-0.3, 0.2, 0], hip: [0, -0.02, -0.03] }), easeOut],
-      [0.35, st()],
+      [0.06, st({ spine: [-0.42, 0.18, 0.1], chest: [-0.22, 0.1, 0], head: [-0.55, 0.3, 0.1], armL: { down: 0.75, fwd: -0.15, elbow: 0.6 }, armR: { down: 0.85, fwd: -0.1, elbow: 0.7 }, hip: [0, -0.03, -0.06] }), easeOut],
+      [0.16, st({ spine: [-0.3, 0.12, 0.06], chest: [-0.15, 0.05, 0], head: [-0.3, 0.2, 0.05], armL: { down: 0.95, fwd: 0.05, elbow: 0.8 }, armR: { down: 1.0, fwd: 0.05, elbow: 0.8 }, legR: { lift: -0.35, knee: 0.55, spread: 0.12 }, hip: [0, -0.06, -0.08] }), smooth],
+      [0.3, st({ spine: [0.12, 0, 0], chest: [0.05, 0, 0], head: [0.1, 0, 0], hip: [0, -0.07, -0.05] }), smooth],
+      [0.5, st()],
     ]),
   });
 
@@ -532,17 +534,19 @@ export function buildClipSpecs(style: AnimStyle): ClipSpec[] {
     },
   });
 
-  // ── death: stagger and topple backwards
+  // ── death: recoil, knees buckle, the body drops and topples onto its back, a small bounce, still
   clips.push({
     name: 'Death',
-    duration: 1.3,
+    duration: 1.5,
     loop: false,
     pose: keys([
       [0, st()],
-      [0.18, st({ spine: [-0.3, 0.2, 0], head: [-0.4, 0.3, 0], armL: { down: 0.7, fwd: 0.3 }, armR: { down: 0.7, fwd: 0.2 }, hip: [0, 0, -0.03] }), easeOut],
-      [0.45, P({ legL: { lift: 0.5, knee: 1.4 }, legR: { lift: 0.3, knee: 1.6 }, spine: [0.5, 0, 0], head: [0.4, 0, 0], armL: { down: 1.4, fwd: 0.4 }, armR: { down: 1.4, fwd: 0.4 }, hip: [0, -0.18, 0.02] })],
-      [0.9, P({ hips: [-1.45, 0, 0.1], legL: { lift: 1.2, knee: 0.4 }, legR: { lift: 0.9, knee: 0.9 }, spine: [-0.15, 0, 0], head: [-0.2, 0.4, 0], armL: { down: 0.2, fwd: -0.4 }, armR: { down: 0.4, fwd: -0.2 }, hip: [0, -0.24, -0.1] }), easeIn],
-      [1.3, P({ hips: [-1.55, 0, 0.12], legL: { lift: 1.45, knee: 0.1 }, legR: { lift: 1.3, knee: 0.4 }, spine: [-0.05, 0, 0], head: [-0.05, 0.55, 0], armL: { down: 0.05, fwd: -0.5 }, armR: { down: 0.3, fwd: -0.3 }, hip: [0, -0.27, -0.12] }), easeOut],
+      [0.12, st({ spine: [-0.4, 0.25, 0.1], chest: [-0.2, 0.1, 0], head: [-0.55, 0.35, 0], armL: { down: 0.45, fwd: -0.35, elbow: 0.4 }, armR: { down: 0.4, fwd: -0.25, elbow: 0.4 }, hip: [0, 0, -0.04] }), easeOut],
+      [0.42, P({ legL: { lift: 0.95, knee: 1.9, spread: 0.12 }, legR: { lift: 0.75, knee: 2.05, spread: 0.1 }, spine: [0.35, 0.1, 0.05], chest: [0.15, 0, 0], head: [0.45, 0.2, 0], armL: { down: 1.45, fwd: 0.2, elbow: 0.3 }, armR: { down: 1.45, fwd: 0.15, elbow: 0.3 }, hip: [0, -0.2, -0.01] }), easeIn],
+      [0.78, P({ hips: [-1.0, 0, 0.25], legL: { lift: 0.75, knee: 1.25, spread: 0.12 }, legR: { lift: 0.55, knee: 1.35, spread: 0.1 }, spine: [-0.2, 0.1, 0], head: [-0.2, 0.4, 0], armL: { down: 0.6, fwd: -0.5, elbow: 0.3 }, armR: { down: 0.7, fwd: -0.3, elbow: 0.4 }, hip: [0, -0.26, -0.1] }), easeIn],
+      [0.98, P({ hips: [-1.52, 0, 0.32], legL: { lift: 0.25, knee: 0.55, spread: 0.18 }, legR: { lift: 0.1, knee: 0.35, spread: 0.12 }, spine: [-0.05, 0.05, 0], head: [-0.15, 0.6, 0], armL: { down: 0.25, fwd: -0.7, elbow: 0.25 }, armR: { down: 0.45, fwd: -0.5, elbow: 0.5 }, hip: [0, -0.3, -0.16] }), easeIn],
+      [1.1, P({ hips: [-1.45, 0, 0.3], legL: { lift: 0.32, knee: 0.65, spread: 0.18 }, legR: { lift: 0.18, knee: 0.45, spread: 0.12 }, spine: [-0.1, 0.05, 0], head: [-0.25, 0.62, 0], armL: { down: 0.3, fwd: -0.68, elbow: 0.3 }, armR: { down: 0.5, fwd: -0.48, elbow: 0.55 }, hip: [0, -0.285, -0.16] }), easeOut],
+      [1.5, P({ hips: [-1.54, 0, 0.32], legL: { lift: 0.2, knee: 0.5, spread: 0.2 }, legR: { lift: 0.08, knee: 0.3, spread: 0.13 }, spine: [-0.04, 0.05, 0], head: [-0.1, 0.7, 0], armL: { down: 0.22, fwd: -0.72, elbow: 0.25 }, armR: { down: 0.42, fwd: -0.5, elbow: 0.5 }, hip: [0, -0.3, -0.17] }), smooth],
     ]),
   });
 
