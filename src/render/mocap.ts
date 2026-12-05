@@ -83,7 +83,7 @@ const ARM_R: BoneName[] = ['clavicle.R', 'upperArm.R', 'foreArm.R', 'hand.R'];
 const STYLE_MOCAP: Record<AnimStyle, Partial<Record<string, Use>>> = {
   knight: {
     Idle: { src: 'Idle_Shield_Loop', stand: 0.7 },
-    Run: { src: 'Jog', stand: 0.2, bend: 0.45 },
+    Run: { src: 'Jog', keep: ARM_L, stand: 0.2, bend: 0.45 }, // shield carried, not swung
     Attack: { src: 'Sword_A', to: 1.05, impact: 0.24, stand: 0.55, yaw: 0.38, bend: 0.35 },
     Attack2: { src: 'Sword_B', to: 1.15, impact: 0.24, stand: 0.55, yaw: 0.38, bend: 0.35 },
     Attack3: { src: 'Sword_Attack', from: 0.1, to: 1.3, stand: 0.5, yaw: 0.5, torso: 0.8, bend: 0.4 },
@@ -97,7 +97,7 @@ const STYLE_MOCAP: Record<AnimStyle, Partial<Record<string, Use>>> = {
   mage: {
     // the staff hand stays steady (hand-authored); the free left hand throws the fire
     Idle: { src: 'Idle_Loop', keep: ARM_R, stand: 0.8 },
-    Run: { src: 'Jog', stand: 0.2, bend: 0.45 },
+    Run: { src: 'Jog', keep: ARM_R, stand: 0.2, bend: 0.45 }, // the staff is carried steady
     Attack: { src: 'OverhandThrow', from: 0.15, impact: 0.26, mirror: true, keep: ARM_R, torso: 0.45, stand: 0.5 },
     // victory: a fist pump with the free hand, the staff held steady
     Victory: { src: 'Yes', mirror: true, keep: ARM_R, stand: 0.75 },
@@ -134,7 +134,7 @@ const STYLE_MOCAP: Record<AnimStyle, Partial<Record<string, Use>>> = {
   },
   druid: {
     Idle: { src: 'Idle_Loop', stand: 0.8 },
-    Run: { src: 'Jog', stand: 0.2, bend: 0.45 },
+    Run: { src: 'Jog', keep: ARM_R, stand: 0.2, bend: 0.45 }, // the scepter is carried steady
     Attack: { src: 'OverhandThrow', from: 0.15, impact: 0.26, torso: 0.55, stand: 0.5 },
     // the sprite does a little happy dance
     Victory: { src: 'Dance', stand: 0.6 },
