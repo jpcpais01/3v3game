@@ -1006,11 +1006,12 @@ function styleClips(style: AnimStyle, st: (o?: PoseSpec) => Pose): ClipSpec[] {
         ]);
       };
       return [
-        { name: 'Attack', duration: 1.0, loop: false, impact: 0.6, pose: body(1.0, 0.6, 1, 0.08) },
+        // sized so a typical shot plays near 1.2x (the long draw used to be fast-forwarded 1.5-1.8x)
+        { name: 'Attack', duration: 0.78, loop: false, impact: 0.56, pose: body(0.78, 0.56, 1, 0.08) },
         // quick snap shot
-        { name: 'Attack2', duration: 0.8, loop: false, impact: 0.55, pose: body(0.8, 0.55, 0.6, 0.06) },
+        { name: 'Attack2', duration: 0.66, loop: false, impact: 0.52, pose: body(0.66, 0.52, 0.6, 0.06) },
         // Piercing Gale: deep stance, long draw, strong recoil
-        { name: 'Cast', duration: 1.25, loop: false, impact: 0.66, pose: body(1.25, 0.66, 1.6, 0.16) },
+        { name: 'Cast', duration: 1.0, loop: false, impact: 0.62, pose: body(1.0, 0.62, 1.6, 0.16) },
         // Thunderhead: shot straight up into the storm (aimed by render/archery.ts), leaning back into it
         { name: 'Special', duration: 1.1, loop: false, impact: 0.51, pose: body(1.1, 0.51, 1.3, 0.22) },
       ];
