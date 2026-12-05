@@ -249,7 +249,7 @@ export class BattleView {
       vis.shield?.set(sh > 0 ? Math.min(1, 0.35 + (sh / u.maxHp) * 2.5) : 0);
       // continuous status visuals
       vis.emitAcc += dt;
-      if (vis.emitAcc > 0.06) {
+      if (vis.emitAcc > 0.06 && !this.ended) {
         vis.emitAcc = 0;
         const t = this.simTime;
         if (this.battle.has(u, 'burn')) {
@@ -279,7 +279,8 @@ export class BattleView {
         this.signature(i, u);
       }
       // Nyx fades while untargetable
-      const untarg = this.battle.has(u, 'untargetable');
+      // (the sim stops at the end: don't leave a winner frozen half-faded)
+      const untarg = !this.ended && this.battle.has(u, 'untargetable');
       v.fx.uDissolve.value = untarg ? 0.42 : 0;
       v.fx.uDissolveColor.value.set('#b36bff');
     } else {
