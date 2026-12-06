@@ -49,9 +49,11 @@ export function applyKeyed(hero: string, clips: THREE.AnimationClip[], rest: Rec
     return k ? build(c.name, c, k, lib!.fps, rest) : c;
   });
   // a hand-keyed swing set replaces the whole attack pool (no stray mocap swings left in the rotation)
-  const out2 = find('Attack') ? out.filter((c) => !(c.name in EXTRA && c.name.startsWith('Attack') && !find(c.name))) : out;
-  out.length = 0;
-  out.push(...out2);
+  if (find('Attack')) {
+    const keep = out.filter((c) => !(c.name in EXTRA && c.name.startsWith('Attack') && !find(c.name)));
+    out.length = 0;
+    out.push(...keep);
+  }
   for (const [name, base] of Object.entries(EXTRA)) {
     const k = find(name);
     if (!k) continue;
