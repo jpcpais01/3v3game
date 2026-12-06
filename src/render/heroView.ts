@@ -447,7 +447,8 @@ export class HeroView {
   playOnce(name: OneShotName, impactIn?: number, total?: number) {
     if (name === 'Hit' && this.pending) return; // a strike is about to start: don't let a flinch cancel it
     if (this.cast) {
-      if (name === 'Cast' && impactIn && !this.dead) this.cast.start(this.time, impactIn);
+      // a hand-keyed cast already moves the free hand: the procedural cast layer only drives mocap casts
+      if (name === 'Cast' && impactIn && !this.dead && !this.actions.get('Cast')?.getClip().userData.keyed) this.cast.start(this.time, impactIn);
       else if (name === 'Death' || name === 'Special') this.cast.stop();
     }
     if (name === 'Attack2' && !this.actions.has('Attack2')) name = 'Attack';
