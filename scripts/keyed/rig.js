@@ -633,7 +633,7 @@ export function bake(perf, { fps = 30, from = 0, to = perf.clip.duration, impact
       const l = par ? P.W[par].clone().invert().multiply(w) : w.clone();
       if (prev[b] && prev[b].dot(l) < 0) l.set(-l.x, -l.y, -l.z, -l.w);
       prev[b] = l;
-      q[b].push(+l.x.toFixed(5), +l.y.toFixed(5), +l.z.toFixed(5), +l.w.toFixed(5));
+      q[b].push(+l.x.toFixed(4), +l.y.toFixed(4), +l.z.toFixed(4), +l.w.toFixed(4));
     }
     const p = P.joints.pelvis;
     hip.push(+(p.x / H).toFixed(5), +((p.y - H) / H).toFixed(5), +(p.z / H).toFixed(5));
@@ -680,7 +680,7 @@ export function bake(perf, { fps = 30, from = 0, to = perf.clip.duration, impact
         const qi = new THREE.Quaternion(a[i * 4], a[i * 4 + 1], a[i * 4 + 2], a[i * 4 + 3]);
         qi.multiply(I.clone().slerp(c, i / (n - 1)));
         if (i === n - 1) qi.copy(first);
-        a.splice(i * 4, 4, +qi.x.toFixed(5), +qi.y.toFixed(5), +qi.z.toFixed(5), +qi.w.toFixed(5));
+        a.splice(i * 4, 4, +qi.x.toFixed(4), +qi.y.toFixed(4), +qi.z.toFixed(4), +qi.w.toFixed(4));
       }
     }
     travelLen = Math.hypot(dx, dz);
